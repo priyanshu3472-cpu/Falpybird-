@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: 'Fredoka', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --color-slate-card: #161522;
+  --color-slate-elevated: #1F1E30;
+  --color-ember: #FF6B2C;
+  --color-ember-dark: #D94E14;
+  --color-trophy: #FBBF24;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  background-color: #161522;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-ui {
+  font-family: var(--font-sans);
+}
+
+.score-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px #161522;
+  text-shadow: 0 5px 0 #161522, 0 10px 24px rgba(10, 8, 22, 0.55);
+}
+
+.banner-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px #161522;
+  text-shadow: 0 3px 0 #161522, 0 8px 18px rgba(10, 8, 22, 0.5);
+}
+
+@keyframes floatBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(2.5deg);
+  }
+}
+
+@keyframes cryWobble {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg) scale(1);
+  }
+  25% {
+    transform: translateY(-4px) rotate(3deg) scale(1.03);
+  }
+  50% {
+    transform: translateY(2px) rotate(-2.5deg) scale(0.98);
+  }
+  75% {
+    transform: translateY(-3px) rotate(2.5deg) scale(1.02);
+  }
+}
+
+@keyframes readyPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes levelBannerPop {
+  0% {
+    transform: translateY(-14px) scale(0.7);
+    opacity: 0;
+  }
+  16% {
+    transform: translateY(0px) scale(1.06);
+    opacity: 1;
+  }
+  28% {
+    transform: translateY(0px) scale(1);
+    opacity: 1;
+  }
+  82% {
+    transform: translateY(0px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-10px) scale(0.92);
+    opacity: 0;
+  }
+}
+
+.animate-float-bob {
+  animation: floatBob 2.8s ease-in-out infinite;
+}
+
+.animate-cry-wobble {
+  animation: cryWobble 1.6s ease-in-out infinite;
+}
+
+.animate-ready-pulse {
+  animation: readyPulse 1.5s ease-in-out infinite;
+}
+
+.animate-level-banner {
+  animation: levelBannerPop 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-bob,
+  .animate-cry-wobble,
+  .animate-ready-pulse {
+    animation: none;
+  }
+}
