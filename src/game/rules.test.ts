@@ -346,12 +346,14 @@ test('multiplayer room manager supports 2-4 players, Team Code, mic sync, race f
   const { MultiplayerRoomManager, rankRoomPlayers } = await import('./multiplayerProtocol');
   const mgr = new MultiplayerRoomManager();
 
-  const { room } = mgr.createRoom('p1', {
+  const created = mgr.createRoom('p1', {
     name: 'HostA',
     friendCode: 'DF-AAAA',
     characterId: 'girl',
     skinId: 'classic-ember',
   });
+  assert.ok(created.room);
+  const room = created.room;
   assert.equal(room.code.length, 6);
   assert.equal(room.players.length, 1);
   assert.equal(room.players[0].isHost, true);
@@ -560,12 +562,14 @@ test('PresenceRegistry accurately tracks Online, Playing Solo, In Team (X/4), In
   assert.equal(pA.activity, 'playing_solo');
 
   // Creates a team -> In Team (1/4)
-  const { room } = rooms.createRoom('sockA', {
+  const createdTeam = rooms.createRoom('sockA', {
     name: 'Aarav',
     friendCode: 'DF-AAAA',
     characterId: 'boy',
     skinId: 'classic-ember',
   });
+  assert.ok(createdTeam.room);
+  const room = createdTeam.room;
   pA = reg.computePresence({ accountId: 'uidA' }, rooms);
   assert.equal(pA.activity, 'in_team');
   assert.equal(pA.teamCode, room.code);
@@ -659,4 +663,76 @@ test('normalizeWebSocketUrl and resolveMultiplayerWsUrl route Vercel to Render w
     }),
     'wss://custom-mp.onrender.com/ws/multiplayer'
   );
+});
+
+test('server security guards enforce WebSocket origin allowlist, sliding-window rate limits, RTC payload bounds, and anti-cheat score caps', async () => {
+  const { isAllowedWebSocketOrigin, isSafeRtcPayload, SocketRateLimiter } = await import(
+    './securityUtils'
+  );
+  const { MultiplayerRoomManager } = await import('./multiplayerProtocol');
+
+  // Origin allowlist checks
+  assert.equal(
+    isAllowedWebSocketOrigin('https://falpy-bird-arced.vercel.app', 'falpy-bird.onrender.com'),
+    true
+  );
+  assert.equal(
+    isAllowedWebSocketOrigin('https://falpy-bird.onrender.com', 'falpy-bird.onrender.com'),
+    true
+  );
+  assert.equal(
+    isAllowedWebSocketOrigin('http://localhost:3000', 'localhost:3000'),
+    true
+  );
+  assert.equal(
+    isAllowedWebSocketOrigin('https://evil-attacker.example', 'falpy-bird.onrender.com'),
+    false
+  );
+  assert.equal(
+    isAllowedWebSocketOrigin(
+      'https://custom-game-domain.com',
+      'falpy-bird.onrender.com',
+      'https://custom-game-domain.com'
+    ),
+    true
+  );
+
+  // Rate limiter allows burst up to limit, then blocks until window advances
+  const limiter = new SocketRateLimiter();
+  for (let i = 0; i < 6; i++) {
+    assert.equal(limiter.allow('chat', 1000 + i * 100), true);
+  }
+  assert.equal(limiter.allow('chat', 2000), false);
+  assert.equal(limiter.allow('chat', 12_000), true);
+
+  // RTC payload safety checks
+  assert.equal(isSafeRtcPayload({ type: 'offer', sdp: 'v=0...' }), true);
+  assert.equal(isSafeRtcPayload(null), false);
+  assert.equal(isSafeRtcPayload(['not', 'an', 'object']), false);
+  assert.equal(isSafeRtcPayload({ sdp: 'x'.repeat(20_000) }), false);
+
+  // Anti-cheat score velocity clamp blocks impossible single-packet score jumps
+  const mgr = new MultiplayerRoomManager();
+  const created = mgr.createRoom('p1', {
+    name: 'Fair',
+    friendCode: 'DF-1111',
+    characterId: 'girl',
+    skinId: 'classic-ember',
+  });
+  assert.ok(created.room);
+  mgr.joinRoom(created.room.code, 'p2', {
+    name: 'Hacker',
+    friendCode: 'DF-2222',
+    characterId: 'boy',
+    skinId: 'classic-ember',
+  });
+  mgr.startMatch('p1', 1000);
+  mgr.beginPlaying(created.room.code, 4000);
+  mgr.updateTelemetry(
+    'p2',
+    { y: 260, rotation: 0, score: 9999, level: 500, alive: true, crying: false },
+    4500
+  );
+  const hacker = mgr.getRoom(created.room.code)!.players.find((p) => p.id === 'p2')!;
+  assert.ok(hacker.score <= 10, `Expected cheated score to be clamped, got ${hacker.score}`);
 });

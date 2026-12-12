@@ -1,15 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { GameOverModal } from './components/GameOverModal';
 import { HudOverlay } from './components/HudOverlay';
-import { LeaderboardModal } from './components/LeaderboardModal';
 import { LobbyOverlay } from './components/LobbyOverlay';
-import { MultiplayerModal } from './components/MultiplayerModal';
 import { MultiplayerResultsModal } from './components/MultiplayerResultsModal';
 import { PauseModal } from './components/PauseModal';
-import { SkinsModal } from './components/SkinsModal';
 import { TeamInviteToast } from './components/TeamInviteToast';
+
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal }))
+);
+const MultiplayerModal = lazy(() =>
+  import('./components/MultiplayerModal').then((m) => ({ default: m.MultiplayerModal }))
+);
+const SkinsModal = lazy(() =>
+  import('./components/SkinsModal').then((m) => ({ default: m.SkinsModal }))
+);
 import { dragonAudio } from './game/audio';
 import { auth, signInWithGoogle, signOutUser } from './game/firebase';
 import { getGameOverCaption, getLevelUpBanner } from './game/hinglish';
@@ -1609,78 +1616,81 @@ export default function App() {
         />
       )}
 
-      {/* Multiplayer Team Code, Permanent Friends, Live Presence & Personal DM Modal */}
-      {multiplayerOpen && (
-        <MultiplayerModal
-          mpState={mpState}
-          playerName={effectiveDisplayName}
-          friendCode={effectiveFriendCode}
-          characterId={progress.characterId}
-          equippedSkinId={progress.equippedSkinId}
-          initialJoinCode={initialRoomCode.current}
-          authReady={authReady}
-          authBusy={authBusy}
-          authError={authError}
-          cloudProfile={cloudProfile}
-          permanentFriends={permanentFriends}
-          incomingRequests={incomingRequests}
-          outgoingRequests={outgoingRequests}
-          dmThreads={dmThreads}
-          lastReadDmAt={lastReadDmAt}
-          onSignInGoogle={() => void handleSignInGoogle()}
-          onSignOutGoogle={() => void handleSignOutGoogle()}
-          onSendFriendRequest={handleSendFriendRequest}
-          onAcceptFriendRequest={handleAcceptFriendRequest}
-          onDeclineFriendRequest={declineFriendRequest}
-          onCancelFriendRequest={cancelFriendRequest}
-          onRemovePermanentFriend={removePermanentFriend}
-          onMarkDmRead={handleMarkDmRead}
-          onSendLiveInviteToFriend={handleSendLiveInviteToFriend}
-          onInviteFriendToTeam={handleInviteFriendToTeam}
-          onUpdatePlayerName={handleUpdatePlayerName}
-          onCreateRoom={handleCreateRoom}
-          onJoinRoom={handleJoinRoom}
-          onLeaveRoom={handleLeaveMultiplayer}
-          onToggleMic={handleToggleMic}
-          onSendChat={(text) => multiplayerClient.sendChat(text)}
-          onStartMatch={() => multiplayerClient.startMatch()}
-          onOpenSkins={() => {
-            setPreviewSkinId(null);
-            setSkinsOpen(true);
-          }}
-          onClose={() => setMultiplayerOpen(false)}
-        />
-      )}
+      {/* On-demand modals lazy-loaded for fast initial mobile boot */}
+      <Suspense fallback={null}>
+        {/* Multiplayer Team Code, Permanent Friends, Live Presence & Personal DM Modal */}
+        {multiplayerOpen && (
+          <MultiplayerModal
+            mpState={mpState}
+            playerName={effectiveDisplayName}
+            friendCode={effectiveFriendCode}
+            characterId={progress.characterId}
+            equippedSkinId={progress.equippedSkinId}
+            initialJoinCode={initialRoomCode.current}
+            authReady={authReady}
+            authBusy={authBusy}
+            authError={authError}
+            cloudProfile={cloudProfile}
+            permanentFriends={permanentFriends}
+            incomingRequests={incomingRequests}
+            outgoingRequests={outgoingRequests}
+            dmThreads={dmThreads}
+            lastReadDmAt={lastReadDmAt}
+            onSignInGoogle={() => void handleSignInGoogle()}
+            onSignOutGoogle={() => void handleSignOutGoogle()}
+            onSendFriendRequest={handleSendFriendRequest}
+            onAcceptFriendRequest={handleAcceptFriendRequest}
+            onDeclineFriendRequest={declineFriendRequest}
+            onCancelFriendRequest={cancelFriendRequest}
+            onRemovePermanentFriend={removePermanentFriend}
+            onMarkDmRead={handleMarkDmRead}
+            onSendLiveInviteToFriend={handleSendLiveInviteToFriend}
+            onInviteFriendToTeam={handleInviteFriendToTeam}
+            onUpdatePlayerName={handleUpdatePlayerName}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            onLeaveRoom={handleLeaveMultiplayer}
+            onToggleMic={handleToggleMic}
+            onSendChat={(text) => multiplayerClient.sendChat(text)}
+            onStartMatch={() => multiplayerClient.startMatch()}
+            onOpenSkins={() => {
+              setPreviewSkinId(null);
+              setSkinsOpen(true);
+            }}
+            onClose={() => setMultiplayerOpen(false)}
+          />
+        )}
 
-      {/* Character Skins (Level-Up Unlocks) & Meme Skins (Separate Free + Exclusive) Modal */}
-      {skinsOpen && (
-        <SkinsModal
-          characterId={progress.characterId}
-          equippedSkinId={progress.equippedSkinId}
-          unlockedSkinIds={progress.unlockedSkinIds}
-          highestLevel={progress.highestLevel}
-          initialPreviewSkinId={previewSkinId}
-          onChangeCharacter={handleChangeCharacter}
-          onEquipSkin={handleEquipSkin}
-          onUnlockFreeSkin={handleUnlockFreeSkin}
-          onClose={() => {
-            setSkinsOpen(false);
-            setPreviewSkinId(null);
-          }}
-        />
-      )}
+        {/* Character Skins (Level-Up Unlocks) & Meme Skins (Separate Free + Exclusive) Modal */}
+        {skinsOpen && (
+          <SkinsModal
+            characterId={progress.characterId}
+            equippedSkinId={progress.equippedSkinId}
+            unlockedSkinIds={progress.unlockedSkinIds}
+            highestLevel={progress.highestLevel}
+            initialPreviewSkinId={previewSkinId}
+            onChangeCharacter={handleChangeCharacter}
+            onEquipSkin={handleEquipSkin}
+            onUnlockFreeSkin={handleUnlockFreeSkin}
+            onClose={() => {
+              setSkinsOpen(false);
+              setPreviewSkinId(null);
+            }}
+          />
+        )}
 
-      {/* Leaderboard Modal */}
-      {leaderboardOpen && (
-        <LeaderboardModal
-          entries={progress.leaderboard}
-          playerName={progress.playerName}
-          bestScore={progress.bestScore}
-          highestLevel={progress.highestLevel}
-          onUpdatePlayerName={handleUpdatePlayerName}
-          onClose={() => setLeaderboardOpen(false)}
-        />
-      )}
+        {/* Leaderboard Modal */}
+        {leaderboardOpen && (
+          <LeaderboardModal
+            entries={progress.leaderboard}
+            playerName={progress.playerName}
+            bestScore={progress.bestScore}
+            highestLevel={progress.highestLevel}
+            onUpdatePlayerName={handleUpdatePlayerName}
+            onClose={() => setLeaderboardOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

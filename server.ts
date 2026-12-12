@@ -10,6 +10,15 @@ import {
   MultiplayerRoomManager,
   PresenceRegistry,
 } from './src/game/multiplayerProtocol.ts';
+import {
+  extractClientIp,
+  isAllowedWebSocketOrigin,
+  isSafeRtcPayload,
+  MAX_CONNECTIONS_PER_IP,
+  MAX_TOTAL_CONNECTIONS,
+  SocketRateLimiter,
+  WS_MAX_PAYLOAD_BYTES,
+} from './src/game/securityUtils.ts';
 import type {
   ClientToServerMessage,
   MultiplayerRoomState,
@@ -21,10 +30,22 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Baseline HTTP security headers (iframe-safe for AI Studio preview, microphone allowed for Voice Chat)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    next();
+  });
+
   const server = http.createServer(app);
   const manager = new MultiplayerRoomManager();
   const presence = new PresenceRegistry();
   const sockets = new Map<string, WebSocket>();
+  const ipConnectionCounts = new Map<string, number>();
   const countdownTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   app.get('/api/health', (_req, res) => {
@@ -95,6 +116,26 @@ async function startServer() {
   const wss = new WebSocketServer({
     server,
     path: '/ws/multiplayer',
+    maxPayload: WS_MAX_PAYLOAD_BYTES,
+    verifyClient: (info, done) => {
+      const origin = info.origin || info.req.headers.origin;
+      const host = info.req.headers.host;
+      if (!isAllowedWebSocketOrigin(origin, host, process.env.ALLOWED_ORIGINS)) {
+        done(false, 403, 'Origin not allowed');
+        return;
+      }
+      if (sockets.size >= MAX_TOTAL_CONNECTIONS) {
+        done(false, 503, 'Server at capacity');
+        return;
+      }
+      const clientIp = extractClientIp(info.req);
+      const existingCount = ipConnectionCounts.get(clientIp) ?? 0;
+      if (existingCount >= MAX_CONNECTIONS_PER_IP) {
+        done(false, 429, 'Too many concurrent connections');
+        return;
+      }
+      done(true);
+    },
   });
 
   // Heartbeat to prune dead sockets cleanly
@@ -114,8 +155,12 @@ async function startServer() {
     clearInterval(heartbeatInterval);
   });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     const playerId = `p_${crypto.randomBytes(6).toString('hex')}`;
+    const clientIp = extractClientIp(req);
+    const limiter = new SocketRateLimiter();
+
+    ipConnectionCounts.set(clientIp, (ipConnectionCounts.get(clientIp) ?? 0) + 1);
     sockets.set(playerId, ws);
     aliveSockets.add(ws);
 
@@ -134,6 +179,22 @@ async function startServer() {
       }
 
       if (!msg || typeof msg.type !== 'string') return;
+
+      const bucket =
+        msg.type === 'player:state'
+          ? 'telemetry'
+          : msg.type === 'lobby:chat'
+            ? 'chat'
+            : msg.type === 'rtc:offer' || msg.type === 'rtc:answer' || msg.type === 'rtc:ice'
+              ? 'rtc'
+              : 'control';
+
+      if (!limiter.allow(bucket)) {
+        if (bucket === 'chat') {
+          sendJson(ws, { type: 'room:error', message: 'You are sending messages too fast. Slow down a bit!' });
+        }
+        return;
+      }
 
       switch (msg.type) {
         case 'presence:identify': {
@@ -205,9 +266,13 @@ async function startServer() {
         }
 
         case 'room:create': {
-          const { room, previousRoom } = manager.createRoom(playerId, msg.profile);
-          if (previousRoom) broadcastRoom(previousRoom);
-          broadcastRoom(room);
+          const res = manager.createRoom(playerId, msg.profile);
+          if (res.error) {
+            sendJson(ws, { type: 'room:error', message: res.error });
+            break;
+          }
+          if (res.previousRoom) broadcastRoom(res.previousRoom);
+          if (res.room) broadcastRoom(res.room);
           break;
         }
 
@@ -309,7 +374,7 @@ async function startServer() {
         }
 
         case 'rtc:offer': {
-          if (!manager.areInSameRoom(playerId, msg.targetId)) break;
+          if (!manager.areInSameRoom(playerId, msg.targetId) || !isSafeRtcPayload(msg.sdp)) break;
           sendJson(sockets.get(msg.targetId), {
             type: 'rtc:offer',
             fromId: playerId,
@@ -319,7 +384,7 @@ async function startServer() {
         }
 
         case 'rtc:answer': {
-          if (!manager.areInSameRoom(playerId, msg.targetId)) break;
+          if (!manager.areInSameRoom(playerId, msg.targetId) || !isSafeRtcPayload(msg.sdp)) break;
           sendJson(sockets.get(msg.targetId), {
             type: 'rtc:answer',
             fromId: playerId,
@@ -329,7 +394,7 @@ async function startServer() {
         }
 
         case 'rtc:ice': {
-          if (!manager.areInSameRoom(playerId, msg.targetId)) break;
+          if (!manager.areInSameRoom(playerId, msg.targetId) || !isSafeRtcPayload(msg.candidate)) break;
           sendJson(sockets.get(msg.targetId), {
             type: 'rtc:ice',
             fromId: playerId,
@@ -342,6 +407,9 @@ async function startServer() {
 
     ws.on('close', () => {
       sockets.delete(playerId);
+      const nextCount = (ipConnectionCounts.get(clientIp) ?? 1) - 1;
+      if (nextCount <= 0) ipConnectionCounts.delete(clientIp);
+      else ipConnectionCounts.set(clientIp, nextCount);
       const removedIdentity = presence.removeSocket(playerId);
       const currentRoom = manager.getPlayerRoom(playerId);
       const remaining = manager.leaveRoom(playerId);
@@ -371,7 +439,11 @@ async function startServer() {
     const distDir = path.resolve(process.cwd(), 'dist');
     const indexHtml = path.join(distDir, 'index.html');
     if (fs.existsSync(indexHtml)) {
-      app.use(express.static(distDir));
+      app.use(
+        '/assets',
+        express.static(path.join(distDir, 'assets'), { maxAge: '30d', immutable: true })
+      );
+      app.use(express.static(distDir, { maxAge: '1h' }));
       app.get('*', (_req, res) => {
         res.sendFile(indexHtml);
       });

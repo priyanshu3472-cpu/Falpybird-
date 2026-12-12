@@ -6,6 +6,7 @@ export type { FriendPresenceInfo, PresenceActivity } from './socialPure';
 export const MAX_ROOM_PLAYERS = 4;
 export const MIN_MATCH_PLAYERS = 2;
 export const MATCH_COUNTDOWN_MS = 3000;
+export const MAX_TOTAL_ROOMS = 200;
 
 const TEAM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -236,7 +237,10 @@ export class MultiplayerRoomManager {
   createRoom(
     playerId: string,
     profile: PlayerProfileInput
-  ): { room: MultiplayerRoomState; previousRoom: MultiplayerRoomState | null } {
+  ): { room?: MultiplayerRoomState; previousRoom?: MultiplayerRoomState | null; error?: string } {
+    if (this.rooms.size >= MAX_TOTAL_ROOMS && !this.playerRoomMap.has(playerId)) {
+      return { error: 'Multiplayer lobby server is busy right now. Please try again in a moment!' };
+    }
     const previousRoom = this.leaveRoom(playerId);
     const code = generateTeamCode(new Set(this.rooms.keys()), this.rand);
     const player: MultiplayerPlayer = {
@@ -490,8 +494,17 @@ export class MultiplayerRoomManager {
     player.rotation = Number.isFinite(telemetry.rotation)
       ? Math.max(-1.5, Math.min(1.5, telemetry.rotation))
       : player.rotation;
-    player.score = Math.max(player.score, Math.floor(Number(telemetry.score) || 0));
-    player.level = Math.max(1, Math.floor(Number(telemetry.level) || 1));
+
+    // Anti-cheat bound: prevent impossible score forgery while tolerating brief mobile packet drops
+    const rawScore = Math.max(0, Math.floor(Number(telemetry.score) || 0));
+    const maxStepScore = player.score + 10;
+    const maxElapsedScore =
+      room.startedAt !== null
+        ? Math.floor(Math.max(0, now - room.startedAt) / 280) + 5
+        : maxStepScore;
+    const boundedScore = Math.min(rawScore, maxStepScore, Math.max(player.score, maxElapsedScore));
+    player.score = Math.max(player.score, boundedScore);
+    player.level = Math.max(1, Math.floor(player.score / 5) + 1);
     player.alive = player.alive ? Boolean(telemetry.alive) : false;
     player.crying = !player.alive || Boolean(telemetry.crying);
 
