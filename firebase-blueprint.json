@@ -1,0 +1,494 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private owner-only user profile containing account identity and synced game stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "characterId": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "highestLevel": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "friendCode",
+        "characterId",
+        "equippedSkinId",
+        "bestScore",
+        "highestLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public player card used for friend discovery and displaying friend avatars.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "characterId": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "highestLevel": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "friendCode",
+        "characterId",
+        "equippedSkinId",
+        "bestScore",
+        "highestLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendCodeIndex": {
+      "title": "FriendCodeIndex",
+      "description": "Exact O(1) lookup document mapping a permanent DF-XXXX Friend Code to a player's non-PII public identity.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "characterId": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "friendCode",
+        "characterId",
+        "equippedSkinId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Mutual friend request sent from one player to another via Friend Code.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "fromCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "fromCharacterId": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "fromSkinId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "toCode": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "toUid",
+        "fromName",
+        "fromCode",
+        "fromCharacterId",
+        "fromSkinId",
+        "toName",
+        "toCode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Permanent mutual friendship record keyed by lexicographically sorted pairId (uidA_uidB).",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "members": {
+          "type": "array",
+          "description": "Strictly bounded 2-element array [uidA, uidB] for secure array-contains list queries."
+        },
+        "nameA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "codeA": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "characterA": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "skinA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "codeB": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^DF-[A-Z0-9]{4}$"
+        },
+        "characterB": {
+          "type": "string",
+          "enum": ["girl", "boy"]
+        },
+        "skinB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pairId",
+        "uidA",
+        "uidB",
+        "members",
+        "nameA",
+        "codeA",
+        "characterA",
+        "skinA",
+        "nameB",
+        "codeB",
+        "characterB",
+        "skinB",
+        "requestId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DmThread": {
+      "title": "DmThread",
+      "description": "1-on-1 Personal DM thread header between two permanent friends keyed by sorted pairId.",
+      "type": "object",
+      "properties": {
+        "pairId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uidB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "members": {
+          "type": "array",
+          "description": "Strictly bounded 2-element array [uidA, uidB]."
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "lastSenderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pairId",
+        "uidA",
+        "uidB",
+        "members",
+        "lastMessageText",
+        "lastSenderUid",
+        "lastMessageAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DmMessage": {
+      "title": "DmMessage",
+      "description": "Immutable personal DM chat message or team invite card inside a friends-only DM thread.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["text", "team_invite"]
+        },
+        "teamCode": {
+          "type": "string",
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{0,6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "text",
+        "kind",
+        "teamCode",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Owner-only private user profile storing email and synced stats."
+    },
+    "/publicProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII public game profile for friend avatar and code verification."
+    },
+    "/friendCodes/{code}": {
+      "schema": { "$ref": "#/entities/FriendCodeIndex" },
+      "description": "O(1) Friend Code lookup table mapping DF-XXXX to non-PII public profile fields."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Pending, accepted, or declined mutual friend requests keyed by fromUid_toUid."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Permanent mutual friendships keyed by sorted uidA_uidB."
+    },
+    "/dms/{pairId}": {
+      "schema": { "$ref": "#/entities/DmThread" },
+      "description": "1-on-1 DM thread summary between two permanent friends."
+    },
+    "/dms/{pairId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DmMessage" },
+      "description": "Immutable personal DM chat messages scoped to permanent friends."
+    }
+  }
+}

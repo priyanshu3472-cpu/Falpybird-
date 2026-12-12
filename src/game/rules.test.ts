@@ -160,35 +160,41 @@ test('crying cat crash audio clip trims leading silence cleanly', async () => {
   assert.ok(CRY_CAT_CLIP.fadeOutSec > 0);
 });
 
-test('original dragon skins catalog preserves 10 skins (6 free, 4 exclusive) and previously unlocked progress', async () => {
-  const { DRAGON_SKINS, formatSkinPrice } = await import('./skins');
-  const { equipSkin, grantVerifiedSkinOwnership } = await import('./storage');
+test('original dragon skins unlock progressively by level while preserving previously owned skins', async () => {
+  const { DRAGON_SKINS, formatSkinPrice, getUnlockedDragonSkinIdsForLevel } = await import('./skins');
+  const { equipSkin, grantVerifiedSkinOwnership, unlockDragonSkinsForLevel, unlockFreeSkin } =
+    await import('./storage');
 
   assert.equal(DRAGON_SKINS.length, 10);
-  const freeSkins = DRAGON_SKINS.filter((s) => s.tier === 'free');
-  const exclusiveSkins = DRAGON_SKINS.filter((s) => s.tier === 'exclusive');
-
-  assert.equal(freeSkins.length, 6);
-  assert.equal(exclusiveSkins.length, 4);
-  for (const skin of freeSkins) {
+  // Every dragon skin has a progressive unlockLevel starting at Lv 1
+  for (const skin of DRAGON_SKINS) {
+    assert.equal(skin.category, 'dragon');
     assert.equal(skin.priceUsd, 0);
-    assert.equal(skin.category, 'dragon');
-    assert.equal(formatSkinPrice(skin), 'Free');
+    assert.ok(typeof skin.unlockLevel === 'number' && skin.unlockLevel >= 1);
   }
-  for (const skin of exclusiveSkins) {
-    assert.ok(skin.priceUsd > 0 && skin.priceUsd <= 2);
-    assert.equal(skin.category, 'dragon');
-  }
+  assert.equal(formatSkinPrice(DRAGON_SKINS[0]), 'Lv. 1 Free');
+  assert.equal(formatSkinPrice(DRAGON_SKINS[1]), 'Lv. 2');
 
   const base = createDefaultProgress();
-  assert.equal(base.unlockedSkinIds.length, 6);
+  // Starter Lv. 1 skin is unlocked immediately
+  assert.deepEqual(base.unlockedSkinIds, ['classic-ember']);
+  assert.equal(getUnlockedDragonSkinIdsForLevel(1).length, 1);
+  assert.equal(getUnlockedDragonSkinIdsForLevel(8).length, 7);
+  assert.equal(getUnlockedDragonSkinIdsForLevel(15).length, 10);
 
-  // Cannot equip locked exclusive skin directly
-  const blocked = equipSkin(base, exclusiveSkins[0].id);
-  assert.equal(blocked.equippedSkinId, base.equippedSkinId);
+  // Cannot equip or free-unlock a level-locked skin before reaching its level
+  assert.equal(equipSkin(base, 'royal-crown').equippedSkinId, 'classic-ember');
+  assert.equal(unlockFreeSkin(base, 'royal-crown').equippedSkinId, 'classic-ember');
 
-  // Previously owned exclusive skins stay intact across reload
-  const withOwned = grantVerifiedSkinOwnership(base, exclusiveSkins[1].id);
+  // Reaching Level 8 unlocks Royal Princess and all earlier Character Skins automatically
+  const { next: atLv8, newlyUnlockedNames } = unlockDragonSkinsForLevel(base, 8);
+  assert.equal(atLv8.highestLevel, 8);
+  assert.ok(atLv8.unlockedSkinIds.includes('royal-crown'));
+  assert.ok(newlyUnlockedNames.includes('Royal Princess'));
+  assert.equal(equipSkin(atLv8, 'royal-crown').equippedSkinId, 'royal-crown');
+
+  // Previously owned skins persist across reload
+  const withOwned = grantVerifiedSkinOwnership(base, 'frost-queen');
   const mem = new Map<string, string>();
   const mockStorage = {
     getItem: (k: string) => mem.get(k) ?? null,
@@ -198,16 +204,55 @@ test('original dragon skins catalog preserves 10 skins (6 free, 4 exclusive) and
   };
   saveProgress(withOwned, mockStorage);
   const reloaded = loadProgress(mockStorage);
-  assert.equal(reloaded.equippedSkinId, exclusiveSkins[1].id);
-  assert.ok(reloaded.unlockedSkinIds.includes(exclusiveSkins[1].id));
+  assert.equal(reloaded.equippedSkinId, 'frost-queen');
+  assert.ok(reloaded.unlockedSkinIds.includes('frost-queen'));
 });
 
-test('Meme Skins collection is separate, includes all 6 required skins with artwork, supports free unlock, and keeps exclusive skins locked', async () => {
-  const { MEME_SKINS, buildSkinCatalog } = await import('./skins');
+test('Meme Skins include Royal Kitty & Crimson Cat with cry art, remove Tung Tung Log cleanly, support free unlock, and keep exclusive skins locked', async () => {
+  const { ALL_SKINS, MEME_SKINS, buildSkinCatalog } = await import('./skins');
   const { equipSkin, setCharacter, unlockFreeSkin } = await import('./storage');
 
-  // Verify all 6 requested meme skins exist with distinct artwork
-  const requiredNames = ['Cat Meme', 'Ice Head', 'Alien', 'Ghost', 'Banana', 'Robot'];
+  // Verify Tung Tung Log has been completely removed
+  assert.equal(MEME_SKINS.find((s) => s.id === 'meme-log'), undefined);
+  assert.equal(ALL_SKINS.find((s) => s.name.toLowerCase().includes('tung')), undefined);
+
+  // Verify stale saved Tung Tung Log falls back cleanly on loadProgress
+  const mem = new Map<string, string>();
+  mem.set(
+    'dragon_flap_progress_v1',
+    JSON.stringify({
+      ...createDefaultProgress(),
+      equippedSkinId: 'meme-log',
+      unlockedSkinIds: ['classic-ember', 'meme-log'],
+    })
+  );
+  const migrated = loadProgress({
+    getItem: (k: string) => mem.get(k) ?? null,
+  });
+  assert.equal(migrated.equippedSkinId, 'classic-ember');
+  assert.equal(migrated.unlockedSkinIds.includes('meme-log'), false);
+
+  // Verify new cute White & Red cat characters exist as Free skins with both fly & cry PNG art
+  const whiteCat = MEME_SKINS.find((s) => s.id === 'meme-white-cat');
+  const redCat = MEME_SKINS.find((s) => s.id === 'meme-red-cat');
+  assert.ok(whiteCat && whiteCat.tier === 'free');
+  assert.ok(whiteCat.artworkSrc?.endsWith('meme_white_cat.png'));
+  assert.ok(whiteCat.cryArtworkSrc?.endsWith('meme_white_cat_cry.png'));
+  assert.ok(redCat && redCat.tier === 'free');
+  assert.ok(redCat.artworkSrc?.endsWith('meme_red_cat.png'));
+  assert.ok(redCat.cryArtworkSrc?.endsWith('meme_red_cat_cry.png'));
+
+  // Verify all required meme skins exist with distinct artwork
+  const requiredNames = [
+    'Royal Kitty',
+    'Crimson Cat',
+    'Cat Meme',
+    'Ice Head',
+    'Alien',
+    'Ghost',
+    'Banana',
+    'Robot',
+  ];
   for (const name of requiredNames) {
     const found = MEME_SKINS.find((s) => s.name === name);
     assert.ok(found, `Missing required meme skin: ${name}`);
@@ -217,12 +262,12 @@ test('Meme Skins collection is separate, includes all 6 required skins with artw
 
   const freeMemes = MEME_SKINS.filter((s) => s.tier === 'free');
   const exclusiveMemes = MEME_SKINS.filter((s) => s.tier === 'exclusive');
-  assert.ok(freeMemes.length >= 3);
-  assert.ok(exclusiveMemes.length >= 3);
+  assert.equal(freeMemes.length, 5);
+  assert.equal(exclusiveMemes.length, 4);
 
   // Verify future payment-ready catalog schema fields
   const base = createDefaultProgress();
-  const catalog = buildSkinCatalog(base.unlockedSkinIds, base.equippedSkinId, base.characterId);
+  const catalog = buildSkinCatalog(base.unlockedSkinIds, base.equippedSkinId, base.characterId, 1);
   const iceItem = catalog.find((c) => c.id === 'meme-ice-head');
   assert.ok(iceItem);
   assert.equal(iceItem.category, 'meme');
@@ -231,8 +276,16 @@ test('Meme Skins collection is separate, includes all 6 required skins with artw
   assert.ok(iceItem.priceUsd > 0);
   assert.ok(iceItem.previewArtwork.endsWith('meme_ice_head.png'));
 
-  // Free unlock unlocks & equips free meme skin (Cat Meme)
-  const withCat = unlockFreeSkin(base, 'meme-cat');
+  // Free unlock unlocks & equips both new cute cat skins and Cat Meme
+  const withWhiteCat = unlockFreeSkin(base, 'meme-white-cat');
+  assert.ok(withWhiteCat.unlockedSkinIds.includes('meme-white-cat'));
+  assert.equal(withWhiteCat.equippedSkinId, 'meme-white-cat');
+
+  const withRedCat = unlockFreeSkin(withWhiteCat, 'meme-red-cat');
+  assert.ok(withRedCat.unlockedSkinIds.includes('meme-red-cat'));
+  assert.equal(withRedCat.equippedSkinId, 'meme-red-cat');
+
+  const withCat = unlockFreeSkin(withRedCat, 'meme-cat');
   assert.ok(withCat.unlockedSkinIds.includes('meme-cat'));
   assert.equal(withCat.equippedSkinId, 'meme-cat');
 
@@ -272,4 +325,272 @@ test('character switcher toggles between girl and boy stickers and persists', as
   };
   saveProgress(asBoy, mockStorage);
   assert.equal(loadProgress(mockStorage).characterId, 'boy');
+});
+
+test('deterministic seeded RNG generates identical multiplayer pipe courses', async () => {
+  const { createSeededRng } = await import('./rules');
+  const rngA = createSeededRng(424242);
+  const rngB = createSeededRng(424242);
+  const diff = getDifficultyForLevel(2);
+
+  for (let i = 1; i <= 6; i++) {
+    const pA = createPipeObstacle(i, 400 + i * 280, diff, rngA);
+    const pB = createPipeObstacle(i, 400 + i * 280, diff, rngB);
+    assert.equal(pA.baseGapY, pB.baseGapY);
+    assert.equal(pA.bobAmplitude, pB.bobAmplitude);
+    assert.equal(pA.bobPhase, pB.bobPhase);
+  }
+});
+
+test('multiplayer room manager supports 2-4 players, Team Code, mic sync, race finish ranking, and host transfer', async () => {
+  const { MultiplayerRoomManager, rankRoomPlayers } = await import('./multiplayerProtocol');
+  const mgr = new MultiplayerRoomManager();
+
+  const { room } = mgr.createRoom('p1', {
+    name: 'HostA',
+    friendCode: 'DF-AAAA',
+    characterId: 'girl',
+    skinId: 'classic-ember',
+  });
+  assert.equal(room.code.length, 6);
+  assert.equal(room.players.length, 1);
+  assert.equal(room.players[0].isHost, true);
+
+  // Cannot start solo
+  assert.ok(mgr.startMatch('p1').error);
+
+  // Join players 2, 3, 4 cleanly
+  assert.ok(
+    mgr.joinRoom(room.code, 'p2', {
+      name: 'RivalB',
+      friendCode: 'DF-BBBB',
+      characterId: 'boy',
+      skinId: 'meme-cat',
+    }).room
+  );
+  assert.ok(
+    mgr.joinRoom(room.code, 'p3', {
+      name: 'RivalC',
+      friendCode: 'DF-CCCC',
+      characterId: 'girl',
+      skinId: 'classic-ember',
+    }).room
+  );
+  assert.ok(
+    mgr.joinRoom(room.code, 'p4', {
+      name: 'RivalD',
+      friendCode: 'DF-DDDD',
+      characterId: 'boy',
+      skinId: 'classic-ember',
+    }).room
+  );
+
+  // 5th player rejected (max 4)
+  assert.ok(
+    mgr.joinRoom(room.code, 'p5', {
+      name: 'Extra',
+      friendCode: 'DF-EEEE',
+      characterId: 'girl',
+      skinId: 'classic-ember',
+    }).error
+  );
+
+  // Mic state sync
+  mgr.setMicState('p2', true, true);
+  assert.equal(mgr.getRoom(room.code)?.players[1].micEnabled, true);
+  assert.equal(mgr.getRoom(room.code)?.players[1].speaking, true);
+
+  // Non-host cannot start
+  assert.ok(mgr.startMatch('p2').error);
+
+  // Host starts -> countdown -> playing -> finish ranking
+  const started = mgr.startMatch('p1', 1000);
+  assert.equal(started.room?.status, 'countdown');
+  mgr.beginPlaying(room.code, 4000);
+  assert.equal(mgr.getRoom(room.code)?.status, 'playing');
+
+  mgr.updateTelemetry('p1', { y: 300, rotation: 0, score: 3, level: 1, alive: false, crying: true }, 5000);
+  mgr.updateTelemetry('p2', { y: 260, rotation: 0, score: 7, level: 2, alive: false, crying: true }, 6000);
+  mgr.updateTelemetry('p3', { y: 290, rotation: 0, score: 5, level: 2, alive: false, crying: true }, 5500);
+  mgr.updateTelemetry('p4', { y: 310, rotation: 0, score: 1, level: 1, alive: false, crying: true }, 4500);
+
+  const finishedRoom = mgr.getRoom(room.code)!;
+  assert.equal(finishedRoom.status, 'finished');
+  const ranked = rankRoomPlayers(finishedRoom.players);
+  assert.equal(ranked[0].name, 'RivalB');
+  assert.equal(ranked[1].name, 'RivalC');
+  assert.equal(ranked[2].name, 'HostA');
+  assert.equal(ranked[3].name, 'RivalD');
+
+  // Host leaves -> transfers host to p2
+  const afterLeave = mgr.leaveRoom('p1');
+  assert.equal(afterLeave?.players.length, 3);
+  assert.equal(afterLeave?.players[0].isHost, true);
+});
+
+test('friends list adds, validates, and removes friend codes cleanly', async () => {
+  const { addFriendEntry, removeFriendEntry } = await import('./storage');
+  const base = createDefaultProgress();
+
+  const bad = addFriendEntry(base, 'Bad', '12');
+  assert.ok(bad.error);
+
+  const selfErr = addFriendEntry(base, 'Me', base.friendCode);
+  assert.ok(selfErr.error);
+
+  const added = addFriendEntry(base, 'Aarav', 'DF-9K2M', 1000);
+  assert.equal(added.error, undefined);
+  assert.equal(added.next.friends.length, 1);
+  assert.equal(added.next.friends[0].name, 'Aarav');
+  assert.equal(added.next.friends[0].friendCode, 'DF-9K2M');
+
+  const removed = removeFriendEntry(added.next, added.next.friends[0].id);
+  assert.equal(removed.friends.length, 0);
+});
+
+test('permanent friendship pair IDs, friend code normalization, and DM sanitization match Firestore schema bounds', async () => {
+  const {
+    buildFriendRequestId,
+    buildPairMeta,
+    formatPresenceBadge,
+    isValidFriendCodeString,
+    normalizeFriendCodeInput,
+    sanitizeDmText,
+  } = await import('./socialPure');
+
+  // Deterministic pairId regardless of argument order
+  const p1 = buildPairMeta('uid_z99', 'uid_a11');
+  const p2 = buildPairMeta('uid_a11', 'uid_z99');
+  assert.equal(p1.pairId, 'uid_a11_uid_z99');
+  assert.equal(p1.pairId, p2.pairId);
+  assert.deepEqual(p1.members, ['uid_a11', 'uid_z99']);
+  assert.equal(buildFriendRequestId('u1', 'u2'), 'u1_u2');
+
+  // Friend code normalization & validation
+  assert.equal(normalizeFriendCodeInput('df4k9p'), 'DF-4K9P');
+  assert.equal(normalizeFriendCodeInput('  4k9p '), 'DF-4K9P');
+  assert.equal(isValidFriendCodeString('DF-4K9P'), true);
+  assert.equal(isValidFriendCodeString('DF-12'), false);
+
+  // DM text truncation matches 300-char blueprint limit
+  assert.equal(sanitizeDmText('  hello  '), 'hello');
+  assert.equal(sanitizeDmText('a'.repeat(450)).length, 300);
+
+  // Presence badge formatting for every state
+  assert.equal(formatPresenceBadge(null).label, 'Offline');
+  assert.equal(
+    formatPresenceBadge({
+      accountId: 'u1',
+      friendCode: 'DF-AAAA',
+      activity: 'online',
+      teamCode: null,
+      teamPlayerCount: 0,
+      teamMaxPlayers: 4,
+      updatedAt: 1,
+    }).label,
+    'Online'
+  );
+  assert.equal(
+    formatPresenceBadge({
+      accountId: 'u1',
+      friendCode: 'DF-AAAA',
+      activity: 'playing_solo',
+      teamCode: null,
+      teamPlayerCount: 0,
+      teamMaxPlayers: 4,
+      updatedAt: 1,
+    }).label,
+    'Playing'
+  );
+  const inTeam2 = formatPresenceBadge({
+    accountId: 'u1',
+    friendCode: 'DF-AAAA',
+    activity: 'in_team',
+    teamCode: 'DRG123',
+    teamPlayerCount: 2,
+    teamMaxPlayers: 4,
+    updatedAt: 1,
+  });
+  assert.equal(inTeam2.label, 'In Team (2/4)');
+  assert.equal(inTeam2.canJoinTeam, true);
+
+  const inTeamFull = formatPresenceBadge({
+    accountId: 'u1',
+    friendCode: 'DF-AAAA',
+    activity: 'in_team',
+    teamCode: 'DRG123',
+    teamPlayerCount: 4,
+    teamMaxPlayers: 4,
+    updatedAt: 1,
+  });
+  assert.equal(inTeamFull.label, 'In Team (4/4)');
+  assert.equal(inTeamFull.canJoinTeam, false);
+
+  const inMatch = formatPresenceBadge({
+    accountId: 'u1',
+    friendCode: 'DF-AAAA',
+    activity: 'in_match',
+    teamCode: 'DRG123',
+    teamPlayerCount: 3,
+    teamMaxPlayers: 4,
+    updatedAt: 1,
+  });
+  assert.equal(inMatch.label, 'In Match (3/4)');
+  assert.equal(inMatch.canJoinTeam, false);
+});
+
+test('PresenceRegistry accurately tracks Online, Playing Solo, In Team (X/4), In Match (X/4), Offline, and Watcher routing', async () => {
+  const { MultiplayerRoomManager, PresenceRegistry } = await import('./multiplayerProtocol');
+  const rooms = new MultiplayerRoomManager();
+  const reg = new PresenceRegistry();
+
+  // Socket A & B connect and identify
+  reg.identify('sockA', { accountId: 'uidA', friendCode: 'DF-AAAA', name: 'Aarav' });
+  reg.identify('sockB', { accountId: 'uidB', friendCode: 'DF-BBBB', name: 'Diya' });
+  reg.setWatchList('sockB', ['uidA'], ['DF-AAAA']);
+
+  // Initially Online
+  let pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'online');
+  assert.deepEqual(reg.getWatcherSocketIdsFor(pA), ['sockB']);
+
+  // Starts solo run -> Playing Solo
+  reg.setBaseActivity('sockA', 'playing_solo');
+  pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'playing_solo');
+
+  // Creates a team -> In Team (1/4)
+  const { room } = rooms.createRoom('sockA', {
+    name: 'Aarav',
+    friendCode: 'DF-AAAA',
+    characterId: 'boy',
+    skinId: 'classic-ember',
+  });
+  pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'in_team');
+  assert.equal(pA.teamCode, room.code);
+  assert.equal(pA.teamPlayerCount, 1);
+
+  // Socket B joins -> In Team (2/4)
+  rooms.joinRoom(room.code, 'sockB', {
+    name: 'Diya',
+    friendCode: 'DF-BBBB',
+    characterId: 'girl',
+    skinId: 'classic-ember',
+  });
+  pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'in_team');
+  assert.equal(pA.teamPlayerCount, 2);
+
+  // Match starts -> In Match (2/4)
+  rooms.startMatch('sockA');
+  pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'in_match');
+  assert.equal(pA.teamPlayerCount, 2);
+
+  // Socket A disconnects -> Offline
+  reg.removeSocket('sockA');
+  rooms.leaveRoom('sockA');
+  pA = reg.computePresence({ accountId: 'uidA' }, rooms);
+  assert.equal(pA.activity, 'offline');
 });

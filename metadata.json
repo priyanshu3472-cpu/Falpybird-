@@ -1,6 +1,6 @@
 {
   "name": "Dragon Flap",
   "description": "Soar through dragon realms in a responsive 2D chibi arcade game with friendly-fire obsidian pipes, funny Hinglish reactions, and synthesized comic sound effects.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

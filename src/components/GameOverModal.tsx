@@ -22,8 +22,9 @@ export function GameOverModal({
 }: GameOverModalProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const isMeme = isMemeSkin(activeSkin) && Boolean(activeSkin.artworkSrc);
+  const hasDedicatedCryArt = Boolean(isMeme && activeSkin.cryArtworkSrc);
   const crySrc = isMeme
-    ? activeSkin.artworkSrc!
+    ? activeSkin.cryArtworkSrc || activeSkin.artworkSrc!
     : characterId === 'boy'
       ? ASSETS.boyCrySticker
       : ASSETS.crySticker;
@@ -42,6 +43,7 @@ export function GameOverModal({
             {!imgFailed ? (
               <img
                 src={crySrc}
+                data-testid="gameover-cry-img"
                 alt={
                   isMeme
                     ? `Crying ${activeSkin.name} meme character after crashing`
@@ -58,27 +60,111 @@ export function GameOverModal({
               </div>
             )}
 
-            {isMeme && (
+            {isMeme && !hasDedicatedCryArt && (
               <svg
                 viewBox="0 0 120 120"
+                data-testid="meme-cry-svg-overlay"
                 className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
                 aria-hidden="true"
               >
+                {/* Anime blue forehead gloom lines */}
+                <g stroke="#38BDF8" strokeWidth="2.8" strokeLinecap="round" opacity="0.88">
+                  <line x1="42" y1="22" x2="42" y2="34" />
+                  <line x1="51" y1="20" x2="51" y2="33" />
+                  <line x1="60" y1="19" x2="60" y2="32" />
+                  <line x1="69" y1="20" x2="69" y2="33" />
+                  <line x1="78" y1="22" x2="78" y2="34" />
+                </g>
+
+                {/* Thick twin cyan-blue waterfall tear streams + glossy shine streaks */}
                 <path
-                  d="M36 58 Q20 78 24 102 Q34 96 42 64 Z"
+                  d="M42 54 Q18 76 22 114 Q34 118 40 108 Q38 82 47 58 Z"
                   fill="#38BDF8"
-                  stroke="#0284C7"
-                  strokeWidth="2.5"
+                  stroke="#0369A1"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
                 />
                 <path
-                  d="M84 58 Q100 78 96 102 Q86 96 78 64 Z"
-                  fill="#38BDF8"
-                  stroke="#0284C7"
-                  strokeWidth="2.5"
+                  d="M39 62 Q28 82 30 105"
+                  fill="none"
+                  stroke="#E0F2FE"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
                 />
-                <circle cx="42" cy="14" r="4.5" fill="#FDE047" stroke="#161522" strokeWidth="1.8" />
-                <circle cx="78" cy="12" r="5" fill="#FDE047" stroke="#161522" strokeWidth="1.8" />
-                <circle cx="60" cy="6" r="4" fill="#FF6B2C" stroke="#161522" strokeWidth="1.8" />
+                <path
+                  d="M78 54 Q102 76 98 114 Q86 118 80 108 Q82 82 73 58 Z"
+                  fill="#38BDF8"
+                  stroke="#0369A1"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M81 62 Q92 82 90 105"
+                  fill="none"
+                  stroke="#E0F2FE"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+
+                {/* Sparkling watery crying eye pools + sad eyebrows */}
+                <ellipse
+                  cx="43"
+                  cy="51"
+                  rx="11"
+                  ry="8"
+                  fill="#E0F2FE"
+                  stroke="#0284C7"
+                  strokeWidth="2.6"
+                />
+                <ellipse cx="43" cy="53" rx="8" ry="4.5" fill="#0EA5E9" />
+                <circle cx="40" cy="49" r="3" fill="#FFFFFF" />
+                <line x1="33" y1="44" x2="51" y2="40" stroke="#0F172A" strokeWidth="3.2" strokeLinecap="round" />
+
+                <ellipse
+                  cx="77"
+                  cy="51"
+                  rx="11"
+                  ry="8"
+                  fill="#E0F2FE"
+                  stroke="#0284C7"
+                  strokeWidth="2.6"
+                />
+                <ellipse cx="77" cy="53" rx="8" ry="4.5" fill="#0EA5E9" />
+                <circle cx="74" cy="49" r="3" fill="#FFFFFF" />
+                <line x1="87" y1="44" x2="69" y2="40" stroke="#0F172A" strokeWidth="3.2" strokeLinecap="round" />
+
+                {/* Quivering sad mouth */}
+                <path
+                  d="M50 72 Q55 66 60 71 Q65 66 70 72"
+                  fill="none"
+                  stroke="#0F172A"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Splashing teardrops */}
+                <circle cx="14" cy="108" r="4.5" fill="#7DD3FC" stroke="#0284C7" strokeWidth="2" />
+                <circle cx="106" cy="108" r="4.5" fill="#7DD3FC" stroke="#0284C7" strokeWidth="2" />
+                <circle cx="17" cy="94" r="3" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
+                <circle cx="103" cy="94" r="3" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
+
+                {/* Orbiting comic dizzy stars */}
+                <polygon
+                  points="36,6 38.5,12 45,12.5 40,16.5 41.5,23 36,19.5 30.5,23 32,16.5 27,12.5 33.5,12"
+                  fill="#FDE047"
+                  stroke="#161522"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <polygon
+                  points="84,4 86.5,10 93,10.5 88,14.5 89.5,21 84,17.5 78.5,21 80,14.5 75,10.5 81.5,10"
+                  fill="#FDE047"
+                  stroke="#161522"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <circle cx="60" cy="4" r="4.2" fill="#FF6B2C" stroke="#161522" strokeWidth="1.8" />
               </svg>
             )}
           </div>
@@ -106,6 +192,12 @@ export function GameOverModal({
         >
           “{snapshot.caption}”
         </p>
+
+        {snapshot.newlyUnlockedSkinNames && snapshot.newlyUnlockedSkinNames.length > 0 && (
+          <div className="mt-3 rounded-xl bg-emerald-500/15 border border-emerald-400/50 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-300">
+            New Skin Unlocked: {snapshot.newlyUnlockedSkinNames.join(', ')}!
+          </div>
+        )}
 
         {/* Clean 3-Stat Breakdown with Tabular Numerals */}
         <div className="grid grid-cols-3 divide-x divide-[#2C2947] rounded-2xl bg-[#1F1E30] border border-[#312E4D] py-3.5 px-2 mt-5">

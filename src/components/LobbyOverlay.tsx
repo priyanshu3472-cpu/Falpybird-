@@ -8,10 +8,17 @@ import {
   Play,
   Sparkles,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { ALL_SKINS, formatSkinPrice, getSkinById, isMemeSkin } from '../game/skins';
+import {
+  ALL_SKINS,
+  formatSkinPrice,
+  getSkinById,
+  isLevelProgressionSkin,
+  isMemeSkin,
+} from '../game/skins';
 import type { CharacterId } from '../game/types';
 import { SkinAvatar } from './SkinAvatar';
 import { TitleEmblem } from './TitleEmblem';
@@ -23,11 +30,13 @@ interface LobbyOverlayProps {
   bestScore: number;
   highestLevel: number;
   soundMuted: boolean;
+  socialAlertCount?: number;
   onChangeCharacter: (characterId: CharacterId) => void;
   onEquipSkin: (skinId: string) => void;
   onUnlockFreeSkin: (skinId: string) => void;
   onPreviewLockedSkin: (skinId: string) => void;
   onStart: () => void;
+  onOpenMultiplayer: () => void;
   onOpenSkins: () => void;
   onOpenLeaderboard: () => void;
   onToggleSound: () => void;
@@ -40,11 +49,13 @@ export function LobbyOverlay({
   bestScore,
   highestLevel,
   soundMuted,
+  socialAlertCount = 0,
   onChangeCharacter,
   onEquipSkin,
   onUnlockFreeSkin,
   onPreviewLockedSkin,
   onStart,
+  onOpenMultiplayer,
   onOpenSkins,
   onOpenLeaderboard,
   onToggleSound,
@@ -65,9 +76,13 @@ export function LobbyOverlay({
   }, [equippedSkinId]);
 
   const previewSkin = ALL_SKINS[previewIndex] ?? ALL_SKINS[0];
-  const isPreviewUnlocked = unlockedSkinIds.includes(previewSkin.id);
+  const isLevelSkin = isLevelProgressionSkin(previewSkin);
+  const isPreviewUnlocked =
+    unlockedSkinIds.includes(previewSkin.id) ||
+    (isLevelSkin && (previewSkin.unlockLevel ?? 1) <= highestLevel);
+  const isPreviewLevelLocked = isLevelSkin && !isPreviewUnlocked;
   const isPreviewEquipped = previewSkin.id === equippedSkinId;
-  const isPreviewFree = previewSkin.tier === 'free';
+  const isPreviewFree = previewSkin.tier === 'free' && !isLevelSkin;
   const isEquippedMeme = isMemeSkin(getSkinById(equippedSkinId));
   const isPreviewMeme = isMemeSkin(previewSkin);
 
@@ -167,7 +182,7 @@ export function LobbyOverlay({
       </div>
 
       {/* Center Stage: Title Emblem + Carousel Sticker Hero + Equip Bar + Stats + Actions */}
-      <main className="flex flex-col items-center justify-center w-full max-w-md gap-2.5 sm:gap-3.5 -mt-2 pointer-events-none">
+      <main className="flex flex-col items-center justify-center w-full max-w-md gap-2 sm:gap-2.5 -mt-1 pointer-events-none">
         <TitleEmblem />
 
         {/* Interactive Sticker Carousel with Left/Right Arrows + Touch Swipe */}
@@ -199,7 +214,7 @@ export function LobbyOverlay({
                 <SkinAvatar
                   skin={previewSkin}
                   characterId={characterId}
-                  sizeClass="w-32 h-32 sm:w-40 sm:h-40"
+                  sizeClass="w-28 h-28 sm:w-34 sm:h-34"
                   alt={
                     isPreviewMeme
                       ? `${previewSkin.name} meme character skin`
@@ -262,6 +277,11 @@ export function LobbyOverlay({
                 </>
               ) : isPreviewUnlocked ? (
                 <span>Equip</span>
+              ) : isPreviewLevelLocked ? (
+                <>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Lv. {previewSkin.unlockLevel}</span>
+                </>
               ) : isPreviewFree ? (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
@@ -278,13 +298,13 @@ export function LobbyOverlay({
         </div>
 
         {/* Personal Record Strip (Dark Slate Card #161522) */}
-        <div className="w-full max-w-[336px] rounded-2xl bg-[#161522] border-2 border-[#312E4D] px-5 py-2.5 sm:py-3 shadow-[0_6px_0_rgba(10,9,18,0.65)] pointer-events-auto">
+        <div className="w-full max-w-[336px] rounded-2xl bg-[#161522] border-2 border-[#312E4D] px-5 py-2 sm:py-2.5 shadow-[0_6px_0_rgba(10,9,18,0.65)] pointer-events-auto">
           <div className="grid grid-cols-2 divide-x divide-[#2C2947] text-center">
             <div className="pr-3">
               <div className="text-xs font-semibold text-slate-300 tracking-wide">
                 Best Score
               </div>
-              <div className="font-display text-2xl sm:text-3xl font-bold text-[#FBBF24] tabular-nums leading-tight mt-0.5">
+              <div className="font-display text-2xl sm:text-2xl font-bold text-[#FBBF24] tabular-nums leading-tight mt-0.5">
                 {bestScore}
               </div>
             </div>
@@ -292,15 +312,15 @@ export function LobbyOverlay({
               <div className="text-xs font-semibold text-slate-300 tracking-wide">
                 Highest Level
               </div>
-              <div className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums leading-tight mt-0.5">
+              <div className="font-display text-2xl sm:text-2xl font-bold text-white tabular-nums leading-tight mt-0.5">
                 Lv. {highestLevel}
               </div>
             </div>
           </div>
         </div>
 
-        {/* Action Cluster: Dominant Play CTA + Skins & Leaderboard Row */}
-        <div className="flex flex-col items-center justify-center gap-2.5 w-full max-w-[336px] pointer-events-auto">
+        {/* Action Cluster: Dominant Play CTA + Multiplayer + Skins & Leaderboard Row */}
+        <div className="flex flex-col items-center justify-center gap-2 w-full max-w-[336px] pointer-events-auto">
           <button
             type="button"
             data-start="true"
@@ -314,6 +334,24 @@ export function LobbyOverlay({
             <span>Play</span>
           </button>
 
+          <button
+            type="button"
+            data-testid="lobby-multiplayer-button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onOpenMultiplayer();
+            }}
+            className="w-full flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl bg-[#272347] hover:bg-[#322D5B] active:translate-y-0.5 text-white font-display text-lg font-bold tracking-wide border-2 border-[#6366F1]/70 hover:border-[#818CF8] shadow-[0_5px_0_#0A0912] active:shadow-[0_2px_0_#0A0912] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+          >
+            <Users className="w-5 h-5 text-[#818CF8]" />
+            <span>Multiplayer</span>
+            {socialAlertCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-400 text-[#0B1612] text-xs font-extrabold leading-none">
+                {socialAlertCount}
+              </span>
+            )}
+          </button>
+
           <div className="grid grid-cols-2 gap-2.5 w-full">
             <button
               type="button"
@@ -321,7 +359,7 @@ export function LobbyOverlay({
                 e.currentTarget.blur();
                 onOpenSkins();
               }}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-3 rounded-2xl bg-[#161522] hover:bg-[#222036] active:translate-y-0.5 text-white font-ui text-sm sm:text-base font-bold border-2 border-[#343152] hover:border-[#FF6B2C] shadow-[0_5px_0_#0A0912] active:shadow-[0_2px_0_#0A0912] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#161522] hover:bg-[#222036] active:translate-y-0.5 text-white font-ui text-sm sm:text-base font-bold border-2 border-[#343152] hover:border-[#FF6B2C] shadow-[0_5px_0_#0A0912] active:shadow-[0_2px_0_#0A0912] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
             >
               <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#FF6B2C]" />
               <span>Skins</span>
@@ -333,7 +371,7 @@ export function LobbyOverlay({
                 e.currentTarget.blur();
                 onOpenLeaderboard();
               }}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-3 rounded-2xl bg-[#161522] hover:bg-[#222036] active:translate-y-0.5 text-white font-ui text-sm sm:text-base font-bold border-2 border-[#343152] hover:border-[#FBBF24] shadow-[0_5px_0_#0A0912] active:shadow-[0_2px_0_#0A0912] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[#161522] hover:bg-[#222036] active:translate-y-0.5 text-white font-ui text-sm sm:text-base font-bold border-2 border-[#343152] hover:border-[#FBBF24] shadow-[0_5px_0_#0A0912] active:shadow-[0_2px_0_#0A0912] transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
             >
               <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#FBBF24]" />
               <span>Leaderboard</span>

@@ -23,9 +23,11 @@ export interface DragonSkin {
   tagline: string;
   category: SkinCategory;
   tier: SkinTier;
-  priceUsd: number; // 0 for free, USD amount for exclusive
+  priceUsd: number; // 0 for free/level-unlock, USD amount for exclusive meme skins
+  unlockLevel?: number; // Progressive level unlock for original Girl/Boy Character Skins
   accessory: SkinAccessory;
   artworkSrc?: string; // Dedicated character artwork for Meme Skins
+  cryArtworkSrc?: string; // Dedicated crying crash artwork when available
   auraColor: string;
   auraSecondary: string;
   trailColors: readonly string[];
@@ -38,9 +40,11 @@ export interface SkinCatalogItem {
   name: string;
   category: SkinCategory;
   priceUsd: number;
+  unlockLevel?: number;
   tier: SkinTier;
   isFree: boolean;
   isExclusive: boolean;
+  isLevelLocked: boolean;
   isOwned: boolean;
   isEquipped: boolean;
   previewArtwork: string;
@@ -48,14 +52,15 @@ export interface SkinCatalogItem {
 }
 
 export const DRAGON_SKINS: readonly DragonSkin[] = [
-  // 6 Free Skins ($0) for Original Girl & Boy Characters
+  // Original Girl & Boy Character Skins — unlock progressively by leveling up!
   {
     id: 'classic-ember',
     name: 'Classic Ember',
-    tagline: 'Original fiery dragon wings',
+    tagline: 'Original fiery dragon wings (Starter)',
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 1,
     accessory: 'none',
     auraColor: '#FF6B2C',
     auraSecondary: '#FBBF24',
@@ -69,6 +74,7 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 2,
     accessory: 'cloud',
     auraColor: '#38BDF8',
     auraSecondary: '#E0F2FE',
@@ -82,6 +88,7 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 3,
     accessory: 'flower',
     auraColor: '#F472B6',
     auraSecondary: '#FBCFE8',
@@ -95,6 +102,7 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 4,
     accessory: 'jade-horns',
     auraColor: '#10B981',
     auraSecondary: '#6EE7B7',
@@ -108,6 +116,7 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 5,
     accessory: 'shades',
     auraColor: '#FB923C',
     auraSecondary: '#FDE047',
@@ -121,21 +130,21 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     category: 'dragon',
     tier: 'free',
     priceUsd: 0,
+    unlockLevel: 6,
     accessory: 'crescent',
     auraColor: '#A78BFA',
     auraSecondary: '#DDD6FE',
     trailColors: ['#A78BFA', '#C4B5FD', '#E9D5FF', '#FDE68A'],
     badgeAccent: '#A78BFA',
   },
-
-  // 4 Exclusive Character Skins ($0.49 - $1.99)
   {
     id: 'royal-crown',
-    name: 'Royal Maharani',
+    name: 'Royal Princess',
     tagline: 'Golden crown & royal sparkle trail',
     category: 'dragon',
-    tier: 'exclusive',
-    priceUsd: 0.49,
+    tier: 'free',
+    priceUsd: 0,
+    unlockLevel: 8,
     accessory: 'royal-crown',
     auraColor: '#FBBF24',
     auraSecondary: '#FEF08A',
@@ -147,8 +156,9 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     name: 'Inferno Phoenix',
     tagline: 'Blazing flame horns & crimson fire',
     category: 'dragon',
-    tier: 'exclusive',
-    priceUsd: 0.99,
+    tier: 'free',
+    priceUsd: 0,
+    unlockLevel: 10,
     accessory: 'phoenix-horns',
     auraColor: '#EF4444',
     auraSecondary: '#FF6B2C',
@@ -160,8 +170,9 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     name: 'Frost Queen',
     tagline: 'Crystal ice tiara & diamond frost',
     category: 'dragon',
-    tier: 'exclusive',
-    priceUsd: 1.49,
+    tier: 'free',
+    priceUsd: 0,
+    unlockLevel: 12,
     accessory: 'ice-tiara',
     auraColor: '#22D3EE',
     auraSecondary: '#BAE6FD',
@@ -173,8 +184,9 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
     name: 'Cosmic Dragon',
     tagline: 'Starlight halo & nebula rainbow sparks',
     category: 'dragon',
-    tier: 'exclusive',
-    priceUsd: 1.99,
+    tier: 'free',
+    priceUsd: 0,
+    unlockLevel: 15,
     accessory: 'cosmic-halo',
     auraColor: '#C084FC',
     auraSecondary: '#38BDF8',
@@ -184,7 +196,37 @@ export const DRAGON_SKINS: readonly DragonSkin[] = [
 ] as const;
 
 export const MEME_SKINS: readonly DragonSkin[] = [
-  // 4 FREE Meme Skins ($0 — claimable via Free Unlock)
+  // 5 FREE Meme Skins ($0 — claimable via Free Unlock)
+  {
+    id: 'meme-white-cat',
+    name: 'Royal Kitty',
+    tagline: 'Cute winged white kitty in a royal top hat',
+    category: 'meme',
+    tier: 'free',
+    priceUsd: 0,
+    accessory: 'none',
+    artworkSrc: ASSETS.memeWhiteCat,
+    cryArtworkSrc: ASSETS.memeWhiteCatCry,
+    auraColor: '#FDE68A',
+    auraSecondary: '#F87171',
+    trailColors: ['#FFFFFF', '#FDE68A', '#FB7185', '#FBBF24'],
+    badgeAccent: '#F87171',
+  },
+  {
+    id: 'meme-red-cat',
+    name: 'Crimson Cat',
+    tagline: 'Cheeky red monocle kitty with tiny antlers',
+    category: 'meme',
+    tier: 'free',
+    priceUsd: 0,
+    accessory: 'none',
+    artworkSrc: ASSETS.memeRedCat,
+    cryArtworkSrc: ASSETS.memeRedCatCry,
+    auraColor: '#EF4444',
+    auraSecondary: '#FBBF24',
+    trailColors: ['#EF4444', '#F43F5E', '#FDE047', '#FB7185'],
+    badgeAccent: '#EF4444',
+  },
   {
     id: 'meme-cat',
     name: 'Cat Meme',
@@ -226,20 +268,6 @@ export const MEME_SKINS: readonly DragonSkin[] = [
     auraSecondary: '#FEF08A',
     trailColors: ['#FACC15', '#FDE047', '#FEF9C3', '#FB923C'],
     badgeAccent: '#FACC15',
-  },
-  {
-    id: 'meme-log',
-    name: 'Tung Tung Log',
-    tagline: 'Legendary wooden bat meme runner',
-    category: 'meme',
-    tier: 'free',
-    priceUsd: 0,
-    accessory: 'none',
-    artworkSrc: ASSETS.memeLog,
-    auraColor: '#D97706',
-    auraSecondary: '#FDE68A',
-    trailColors: ['#D97706', '#F59E0B', '#FDE68A', '#92400E'],
-    badgeAccent: '#F59E0B',
   },
 
   // 4 EXCLUSIVE Meme Skins ($0.99 - $1.99 — locked until secure payments are connected)
@@ -306,11 +334,30 @@ export const ALL_SKINS: readonly DragonSkin[] = [...DRAGON_SKINS, ...MEME_SKINS]
 export const DEFAULT_SKIN_ID = 'classic-ember';
 
 export const DEFAULT_UNLOCKED_SKIN_IDS: readonly string[] = DRAGON_SKINS.filter(
-  (skin) => skin.tier === 'free'
+  (skin) => (skin.unlockLevel ?? 1) <= 1
 ).map((skin) => skin.id);
 
 export function isMemeSkin(skin: DragonSkin): boolean {
   return skin.category === 'meme';
+}
+
+export function isLevelProgressionSkin(skin: DragonSkin): boolean {
+  return skin.category === 'dragon' && typeof skin.unlockLevel === 'number';
+}
+
+export function getUnlockedDragonSkinIdsForLevel(highestLevel: number): string[] {
+  const safeLevel = Math.max(1, Math.floor(highestLevel));
+  return DRAGON_SKINS.filter((skin) => (skin.unlockLevel ?? 1) <= safeLevel).map((s) => s.id);
+}
+
+export function getNewlyUnlockedSkinsForLevel(
+  level: number,
+  currentUnlockedIds: readonly string[]
+): DragonSkin[] {
+  const safeLevel = Math.max(1, Math.floor(level));
+  return DRAGON_SKINS.filter(
+    (skin) => (skin.unlockLevel ?? 1) <= safeLevel && !currentUnlockedIds.includes(skin.id)
+  );
 }
 
 export function getSkinById(id: string): DragonSkin {
@@ -325,24 +372,39 @@ export function getSkinPreviewArtwork(skin: DragonSkin, characterId: CharacterId
 export function buildSkinCatalog(
   unlockedSkinIds: readonly string[],
   equippedSkinId: string,
-  characterId: CharacterId = 'girl'
+  characterId: CharacterId = 'girl',
+  highestLevel: number = 1
 ): SkinCatalogItem[] {
-  return ALL_SKINS.map((skin) => ({
-    id: skin.id,
-    name: skin.name,
-    category: skin.category,
-    priceUsd: skin.priceUsd,
-    tier: skin.tier,
-    isFree: skin.tier === 'free',
-    isExclusive: skin.tier === 'exclusive',
-    isOwned: unlockedSkinIds.includes(skin.id),
-    isEquipped: equippedSkinId === skin.id,
-    previewArtwork: getSkinPreviewArtwork(skin, characterId),
-    skin,
-  }));
+  const safeLevel = Math.max(1, Math.floor(highestLevel));
+  return ALL_SKINS.map((skin) => {
+    const levelReq = skin.unlockLevel;
+    const unlockedByLevel =
+      isLevelProgressionSkin(skin) && levelReq !== undefined && safeLevel >= levelReq;
+    const isOwned = unlockedSkinIds.includes(skin.id) || unlockedByLevel;
+    const isLevelLocked = isLevelProgressionSkin(skin) && !isOwned;
+
+    return {
+      id: skin.id,
+      name: skin.name,
+      category: skin.category,
+      priceUsd: skin.priceUsd,
+      unlockLevel: levelReq,
+      tier: skin.tier,
+      isFree: skin.tier === 'free' && !isLevelProgressionSkin(skin),
+      isExclusive: skin.tier === 'exclusive',
+      isLevelLocked,
+      isOwned,
+      isEquipped: equippedSkinId === skin.id,
+      previewArtwork: getSkinPreviewArtwork(skin, characterId),
+      skin,
+    };
+  });
 }
 
 export function formatSkinPrice(skin: DragonSkin): string {
+  if (isLevelProgressionSkin(skin)) {
+    return (skin.unlockLevel ?? 1) <= 1 ? 'Lv. 1 Free' : `Lv. ${skin.unlockLevel}`;
+  }
   if (skin.tier === 'free' || skin.priceUsd <= 0) return 'Free';
   return `$${skin.priceUsd.toFixed(2)}`;
 }
@@ -355,9 +417,10 @@ export function drawSkinAuraCanvas(
   time: number,
   flapFlash: number
 ): void {
+  const isPrestige = skin.tier === 'exclusive' || (skin.unlockLevel ?? 1) >= 8;
   const pulse = 0.94 + 0.08 * Math.sin(time * 5.2);
-  const radius = size * (skin.tier === 'exclusive' ? 0.64 : 0.56) * pulse;
-  const alphaBoost = skin.tier === 'exclusive' ? 0.36 : 0.22;
+  const radius = size * (isPrestige ? 0.64 : 0.56) * pulse;
+  const alphaBoost = isPrestige ? 0.36 : 0.22;
   const alpha = Math.min(0.68, alphaBoost + flapFlash * 0.28);
 
   const grad = ctx.createRadialGradient(0, 2, size * 0.14, 0, 2, radius);
@@ -370,8 +433,8 @@ export function drawSkinAuraCanvas(
   ctx.arc(0, 2, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Exclusive skins get a subtle rotating starlight ring
-  if (skin.tier === 'exclusive') {
+  // Prestige & exclusive skins get a subtle rotating starlight ring
+  if (isPrestige) {
     ctx.save();
     ctx.rotate(time * (skin.id === 'cosmic-empress' ? 1.8 : 0.9));
     ctx.strokeStyle = skin.auraSecondary;

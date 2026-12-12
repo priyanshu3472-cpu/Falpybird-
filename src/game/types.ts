@@ -76,6 +76,13 @@ export interface FloatingPopup {
   color: string;
 }
 
+export interface FriendEntry {
+  id: string;
+  name: string;
+  friendCode: string;
+  addedAt: number;
+}
+
 export interface RunSnapshot {
   score: number;
   level: number;
@@ -85,6 +92,7 @@ export interface RunSnapshot {
   highestLevel: number;
   isNewBest: boolean;
   caption: string;
+  newlyUnlockedSkinNames?: string[];
 }
 
 export interface LeaderboardEntry {
@@ -102,6 +110,8 @@ export interface PersistedProgress {
   highestLevel: number;
   soundMuted: boolean;
   playerName: string;
+  friendCode: string;
+  friends: FriendEntry[];
   characterId: CharacterId;
   equippedSkinId: string;
   lastDragonSkinId?: string;
@@ -126,11 +136,14 @@ export const ASSETS = {
   dragonIcon: '/assets/aistudio/img_dragon_icon_1796876178453_4a2f3803.jpg',
   cryCatAudio: '/assets/aistudio/myinstants__2__67e702fc.mp3',
   memeCat: '/assets/aistudio/meme_cat.png',
+  memeWhiteCat: '/assets/aistudio/meme_white_cat.png',
+  memeWhiteCatCry: '/assets/aistudio/meme_white_cat_cry.png',
+  memeRedCat: '/assets/aistudio/meme_red_cat.png',
+  memeRedCatCry: '/assets/aistudio/meme_red_cat_cry.png',
   memeIceHead: '/assets/aistudio/meme_ice_head.png',
   memeAlien: '/assets/aistudio/meme_alien.png',
   memeGhost: '/assets/aistudio/meme_ghost.png',
   memeBanana: '/assets/aistudio/meme_banana.png',
   memeRobot: '/assets/aistudio/meme_robot.png',
-  memeLog: '/assets/aistudio/meme_log.png',
   memeFrog: '/assets/aistudio/meme_frog.png',
 } as const;

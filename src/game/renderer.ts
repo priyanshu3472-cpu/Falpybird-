@@ -591,45 +591,131 @@ function drawParticles(ctx: CanvasRenderingContext2D, pool: ParticlePool): void 
 function drawMemeCrashOverlay(
   ctx: CanvasRenderingContext2D,
   size: number,
-  time: number
+  time: number,
+  hasDedicatedCryArt: boolean
 ): void {
   const s = size / 78;
   ctx.save();
   ctx.scale(s, s);
 
-  // Playful comic blue waterfall tears streaming down sides on crash
-  const wave = Math.sin(time * 22) * 2.5;
-  ctx.fillStyle = '#38BDF8';
-  ctx.strokeStyle = '#0284C7';
-  ctx.lineWidth = 1.6;
+  const wave = Math.sin(time * 24) * 3.2;
+  const pulse = 0.92 + 0.12 * Math.sin(time * 18);
 
-  // Left tear stream
-  ctx.beginPath();
-  ctx.moveTo(-12, -2);
-  ctx.quadraticCurveTo(-24, 10 + wave, -20, 28);
-  ctx.quadraticCurveTo(-13, 24, -8, 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  if (!hasDedicatedCryArt) {
+    // 1. Anime blue gloom forehead shade lines
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (const gx of [-15, -9, -3, 3, 9, 15]) {
+      ctx.beginPath();
+      ctx.moveTo(gx, -28);
+      ctx.lineTo(gx, -19);
+      ctx.stroke();
+    }
+    ctx.restore();
 
-  // Right tear stream
-  ctx.beginPath();
-  ctx.moveTo(12, -2);
-  ctx.quadraticCurveTo(24, 10 - wave, 20, 28);
-  ctx.quadraticCurveTo(13, 24, 8, 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    // 2. Thick twin animated anime waterfall tear streams gushing down both sides
+    for (const side of [-1, 1] as const) {
+      const sway = side * wave;
+      ctx.fillStyle = '#38BDF8';
+      ctx.strokeStyle = '#0369A1';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(side * 9, -6);
+      ctx.quadraticCurveTo(side * 28 + sway, 8, side * 24 - sway * 0.5, 36);
+      ctx.quadraticCurveTo(side * 16, 40, side * 12, 34);
+      ctx.quadraticCurveTo(side * 15, 14, side * 5, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-  // Comic dizzy stars above head
+      // Bright cyan/white glossy streak inside each waterfall
+      ctx.strokeStyle = '#E0F2FE';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(side * 12, 0);
+      ctx.quadraticCurveTo(side * 22 + sway * 0.7, 14, side * 19 - sway * 0.3, 30);
+      ctx.stroke();
+
+      // Sparkling watery eye-well pooling at the top of each waterfall
+      ctx.fillStyle = '#E0F2FE';
+      ctx.strokeStyle = '#0284C7';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.ellipse(side * 12, -7, 8.5 * pulse, 6.2 * pulse, side * -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Expressive crying brow (> <) & big wet tear-shine dot
+      ctx.fillStyle = '#0EA5E9';
+      ctx.beginPath();
+      ctx.ellipse(side * 12, -5.5, 6.2, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(side * 10, -8.2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sad tilted eyebrow above each eye
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(side * 5, -14);
+      ctx.lineTo(side * 18, -11);
+      ctx.stroke();
+
+      // Splashing blue droplets bursting off the waterfall bottom
+      const dropPhase = ((time * 5 + (side > 0 ? 0.5 : 0)) % 1);
+      const dx = side * (22 + dropPhase * 12);
+      const dy = 28 + Math.sin(dropPhase * Math.PI) * -10 + dropPhase * 12;
+      ctx.fillStyle = '#7DD3FC';
+      ctx.strokeStyle = '#0284C7';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 3.6 * (1 - dropPhase * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Quivering comic sad pout mouth
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7, 11);
+    ctx.quadraticCurveTo(-3.5, 6, 0, 10);
+    ctx.quadraticCurveTo(3.5, 6, 7, 11);
+    ctx.stroke();
+  } else {
+    // Dedicated crying sticker already has full expression — add live animated tear splashes!
+    for (const side of [-1, 1] as const) {
+      const dropPhase = ((time * 5.5 + (side > 0 ? 0.45 : 0)) % 1);
+      const dx = side * (22 + dropPhase * 14);
+      const dy = 14 + Math.sin(dropPhase * Math.PI) * -12 + dropPhase * 18;
+      ctx.fillStyle = '#38BDF8';
+      ctx.strokeStyle = '#0284C7';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 4 * (1 - dropPhase * 0.3), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 4. Orbiting comic golden dizzy stars above head
   ctx.fillStyle = '#FDE047';
   ctx.strokeStyle = '#161522';
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.6;
   for (let i = 0; i < 3; i++) {
-    const a = time * 6 + (i * Math.PI * 2) / 3;
-    const sx = Math.cos(a) * 18;
-    const sy = -34 + Math.sin(a) * 6;
-    drawStarShape(ctx, sx, sy, 5.5, 2.5, a);
+    const a = time * 6.5 + (i * Math.PI * 2) / 3;
+    const sx = Math.cos(a) * 22;
+    const sy = -36 + Math.sin(a) * 6.5;
+    drawStarShape(ctx, sx, sy, 6.2, 2.8, a);
     ctx.fill();
     ctx.stroke();
   }
@@ -643,18 +729,28 @@ function drawPlayer(
   flyImg: HTMLImageElement | null,
   cryImg: HTMLImageElement | null,
   memeImg: HTMLImageElement | null,
+  memeCryImg: HTMLImageElement | null,
   skin: DragonSkin,
   time: number
 ): void {
   const size = PHYSICS.playerVisualSize;
   const isMeme = skin.category === 'meme';
-  const img = isMeme ? memeImg : player.crying ? cryImg : flyImg;
+  const hasDedicatedMemeCry = Boolean(
+    isMeme && memeCryImg && memeCryImg.complete && memeCryImg.naturalWidth > 0
+  );
+  const img = isMeme
+    ? player.crying && hasDedicatedMemeCry
+      ? memeCryImg
+      : memeImg
+    : player.crying
+      ? cryImg
+      : flyImg;
 
   ctx.save();
   ctx.translate(player.x, player.y);
 
   // Extra dizzy wobble while crying on crash
-  const cryTilt = player.crying ? Math.sin(time * 28) * 0.14 : 0;
+  const cryTilt = player.crying ? Math.sin(time * 28) * 0.16 : 0;
   ctx.rotate(player.rotation + cryTilt);
   ctx.scale(player.scaleX, player.scaleY);
 
@@ -670,7 +766,13 @@ function drawPlayer(
   ctx.fill();
 
   if (img && img.complete && img.naturalWidth > 0) {
-    const drawSize = isMeme ? size * 1.06 : player.crying ? size * 1.12 : size;
+    const drawSize = isMeme
+      ? player.crying
+        ? size * 1.16
+        : size * 1.08
+      : player.crying
+        ? size * 1.12
+        : size;
     ctx.drawImage(img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   } else {
     // Resilient fallback if sticker image is still loading
@@ -689,9 +791,9 @@ function drawPlayer(
     drawSkinAccessoryCanvas(ctx, skin, size, time);
   }
 
-  // Comic waterfall tears & dizzy stars when crashing with a Meme Skin
+  // Dramatic crying waterfall tears & dizzy stars when crashing with ANY Meme Skin
   if (player.crying && isMeme) {
-    drawMemeCrashOverlay(ctx, size, time);
+    drawMemeCrashOverlay(ctx, size, time, hasDedicatedMemeCry);
   }
 
   // Brief emissive hit flash on collision
@@ -704,6 +806,100 @@ function drawPlayer(
   }
 
   ctx.restore();
+}
+
+export interface RemotePlayerRenderItem {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  rotation: number;
+  score: number;
+  alive: boolean;
+  crying: boolean;
+  speaking: boolean;
+  skin: DragonSkin;
+  flyImg: HTMLImageElement | null;
+  cryImg: HTMLImageElement | null;
+  memeImg: HTMLImageElement | null;
+  memeCryImg?: HTMLImageElement | null;
+}
+
+function drawRemotePlayers(
+  ctx: CanvasRenderingContext2D,
+  remotePlayers: readonly RemotePlayerRenderItem[],
+  time: number
+): void {
+  const size = PHYSICS.playerVisualSize * 0.88;
+
+  for (let i = 0; i < remotePlayers.length; i++) {
+    const rp = remotePlayers[i];
+    const isMeme = rp.skin.category === 'meme';
+    const hasDedicatedMemeCry = Boolean(
+      isMeme && rp.memeCryImg && rp.memeCryImg.complete && rp.memeCryImg.naturalWidth > 0
+    );
+    const img = isMeme
+      ? rp.crying && hasDedicatedMemeCry
+        ? rp.memeCryImg!
+        : rp.memeImg
+      : rp.crying
+        ? rp.cryImg
+        : rp.flyImg;
+
+    ctx.save();
+    ctx.translate(rp.x, rp.y);
+    ctx.globalAlpha = rp.alive ? 0.86 : 0.55;
+
+    ctx.save();
+    const cryTilt = rp.crying ? Math.sin(time * 24 + i) * 0.14 : 0;
+    ctx.rotate(rp.rotation + cryTilt);
+
+    if (!rp.crying) {
+      drawSkinAuraCanvas(ctx, rp.skin, size, time + i, 0);
+    }
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      const drawSize = isMeme ? (rp.crying ? size * 1.12 : size * 1.05) : size;
+      ctx.drawImage(img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    } else {
+      ctx.fillStyle = rp.skin.auraColor || '#818CF8';
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!rp.crying && !isMeme) {
+      drawSkinAccessoryCanvas(ctx, rp.skin, size, time + i);
+    }
+    if (rp.crying && isMeme) {
+      drawMemeCrashOverlay(ctx, size, time + i, hasDedicatedMemeCry);
+    }
+    ctx.restore();
+
+    // Crisp player name + score label floating cleanly above rival head
+    ctx.globalAlpha = rp.alive ? 0.96 : 0.65;
+    const label = `${rp.name} · ${rp.score}`;
+    ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+    const textW = ctx.measureText(label).width;
+    const pillW = Math.max(54, textW + 16);
+    const pillH = 22;
+    const pillY = -size * 0.68;
+
+    ctx.fillStyle = rp.speaking ? '#059669' : 'rgba(22, 21, 34, 0.88)';
+    ctx.strokeStyle = rp.speaking ? '#6EE7B7' : rp.alive ? '#818CF8' : '#64748B';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, pillY - pillH / 2, pillW, pillH, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, pillY + 0.5);
+
+    ctx.restore();
+  }
 }
 
 export interface RenderFrameParams {
@@ -719,8 +915,10 @@ export interface RenderFrameParams {
   flyImg: HTMLImageElement | null;
   cryImg: HTMLImageElement | null;
   memeImg: HTMLImageElement | null;
+  memeCryImg?: HTMLImageElement | null;
   skin: DragonSkin;
   showPlayer: boolean;
+  remotePlayers?: readonly RemotePlayerRenderItem[];
 }
 
 export function renderDragonWorld(params: RenderFrameParams): void {
@@ -737,8 +935,10 @@ export function renderDragonWorld(params: RenderFrameParams): void {
     flyImg,
     cryImg,
     memeImg,
+    memeCryImg = null,
     skin,
     showPlayer,
+    remotePlayers,
   } = params;
 
   const scale = viewportHeight / WORLD_HEIGHT;
@@ -796,9 +996,14 @@ export function renderDragonWorld(params: RenderFrameParams): void {
   // Pooled particles (ambient embers, flap sparks, stars, waterfall tears) + popups
   drawParticles(ctx, particles);
 
+  // Remote multiplayer competitors behind local hero so local silhouette always stays crisp
+  if (showPlayer && remotePlayers && remotePlayers.length > 0) {
+    drawRemotePlayers(ctx, remotePlayers, visuals.time);
+  }
+
   // Chibi hero or Meme Skin sticker
   if (showPlayer) {
-    drawPlayer(ctx, player, flyImg, cryImg, memeImg, skin, visuals.time);
+    drawPlayer(ctx, player, flyImg, cryImg, memeImg, memeCryImg, skin, visuals.time);
   }
 
   // Brief impact flash overlay on crash

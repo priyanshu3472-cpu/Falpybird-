@@ -1,0 +1,460 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== Global Hardened Primitives =====
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPairId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFriendCode(code) {
+      return code is string && code.size() == 7 && code.matches('^DF-[A-Z0-9]{4}$');
+    }
+
+    function isValidSkinId(skinId) {
+      return skinId is string && skinId.size() >= 1 && skinId.size() <= 40 && skinId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCharacterId(charId) {
+      return charId is string && (charId == 'girl' || charId == 'boy');
+    }
+
+    function isValidDisplayName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 18;
+    }
+
+    function sortedPairId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    // ===== Validation Blueprints (Anti-Update-Gap) =====
+    function isValidUserPrivateProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'friendCode', 'characterId',
+          'equippedSkinId', 'bestScore', 'highestLevel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'friendCode', 'characterId',
+          'equippedSkinId', 'bestScore', 'highestLevel', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidDisplayName(data.displayName)
+        && data.email is string && data.email.size() <= 120
+        && isValidFriendCode(data.friendCode)
+        && isValidCharacterId(data.characterId)
+        && isValidSkinId(data.equippedSkinId)
+        && data.bestScore is number && data.bestScore >= 0 && data.bestScore <= 1000000
+        && data.highestLevel is number && data.highestLevel >= 1 && data.highestLevel <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'friendCode', 'characterId',
+          'equippedSkinId', 'bestScore', 'highestLevel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'friendCode', 'characterId',
+          'equippedSkinId', 'bestScore', 'highestLevel', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidDisplayName(data.displayName)
+        && isValidFriendCode(data.friendCode)
+        && isValidCharacterId(data.characterId)
+        && isValidSkinId(data.equippedSkinId)
+        && data.bestScore is number && data.bestScore >= 0 && data.bestScore <= 1000000
+        && data.highestLevel is number && data.highestLevel >= 1 && data.highestLevel <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendCodeDoc(data, code) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'friendCode', 'characterId',
+          'equippedSkinId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'friendCode', 'characterId',
+          'equippedSkinId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidDisplayName(data.displayName)
+        && data.friendCode == code
+        && isValidFriendCode(data.friendCode)
+        && isValidCharacterId(data.characterId)
+        && isValidSkinId(data.equippedSkinId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data, requestId) {
+      return data.keys().hasAll([
+          'fromUid', 'toUid', 'fromName', 'fromCode', 'fromCharacterId', 'fromSkinId',
+          'toName', 'toCode', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid', 'toUid', 'fromName', 'fromCode', 'fromCharacterId', 'fromSkinId',
+          'toName', 'toCode', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && requestId == data.fromUid + '_' + data.toUid
+        && isValidDisplayName(data.fromName)
+        && isValidFriendCode(data.fromCode)
+        && isValidCharacterId(data.fromCharacterId)
+        && isValidSkinId(data.fromSkinId)
+        && isValidDisplayName(data.toName)
+        && isValidFriendCode(data.toCode)
+        && data.status is string && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, pairId) {
+      return data.keys().hasAll([
+          'pairId', 'uidA', 'uidB', 'members',
+          'nameA', 'codeA', 'characterA', 'skinA',
+          'nameB', 'codeB', 'characterB', 'skinB',
+          'requestId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pairId', 'uidA', 'uidB', 'members',
+          'nameA', 'codeA', 'characterA', 'skinA',
+          'nameB', 'codeB', 'characterB', 'skinB',
+          'requestId', 'createdAt', 'updatedAt'
+        ])
+        && data.pairId == pairId
+        && isValidId(data.uidA)
+        && isValidId(data.uidB)
+        && data.uidA < data.uidB
+        && pairId == data.uidA + '_' + data.uidB
+        && data.members is list
+        && data.members.size() == 2
+        && data.members[0] is string && data.members[0] == data.uidA
+        && data.members[1] is string && data.members[1] == data.uidB
+        && isValidDisplayName(data.nameA)
+        && isValidFriendCode(data.codeA)
+        && isValidCharacterId(data.characterA)
+        && isValidSkinId(data.skinA)
+        && isValidDisplayName(data.nameB)
+        && isValidFriendCode(data.codeB)
+        && isValidCharacterId(data.characterB)
+        && isValidSkinId(data.skinB)
+        && isValidPairId(data.requestId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDmThread(data, pairId) {
+      return data.keys().hasAll([
+          'pairId', 'uidA', 'uidB', 'members',
+          'lastMessageText', 'lastSenderUid', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pairId', 'uidA', 'uidB', 'members',
+          'lastMessageText', 'lastSenderUid', 'lastMessageAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.pairId == pairId
+        && isValidId(data.uidA)
+        && isValidId(data.uidB)
+        && data.uidA < data.uidB
+        && pairId == data.uidA + '_' + data.uidB
+        && data.members is list
+        && data.members.size() == 2
+        && data.members[0] is string && data.members[0] == data.uidA
+        && data.members[1] is string && data.members[1] == data.uidB
+        && data.lastMessageText is string && data.lastMessageText.size() >= 1 && data.lastMessageText.size() <= 300
+        && isValidId(data.lastSenderUid)
+        && data.lastSenderUid == request.auth.uid
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDmMessage(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'text', 'kind', 'teamCode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'senderUid', 'senderName', 'text', 'kind', 'teamCode', 'createdAt'
+        ])
+        && isValidId(data.senderUid)
+        && data.senderUid == request.auth.uid
+        && isValidDisplayName(data.senderName)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.kind is string && data.kind in ['text', 'team_invite']
+        && data.teamCode is string && data.teamCode.size() <= 6 && data.teamCode.matches('^[A-Z0-9]{0,6}$')
+        && data.createdAt is timestamp;
+    }
+
+    // ===== Collection 1: Private User Profiles (PII Strictly Owner-Only) =====
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserPrivateProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserPrivateProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'characterId', 'equippedSkinId',
+          'bestScore', 'highestLevel', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ===== Collection 2: Public Profiles (Non-PII Social Identity) =====
+    match /publicProfiles/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid);
+      allow list: if false;
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidPublicProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isOwner(uid)
+        && isValidPublicProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'characterId', 'equippedSkinId',
+          'bestScore', 'highestLevel', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ===== Collection 3: Friend Code O(1) Lookup Index (Non-PII) =====
+    match /friendCodes/{code} {
+      allow get: if isVerifiedUser() && isValidFriendCode(code);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidFriendCode(code)
+        && isValidFriendCodeDoc(incoming(), code)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidFriendCode(code)
+        && isValidFriendCodeDoc(incoming(), code)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'characterId', 'equippedSkinId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ===== Collection 4: Mutual Friend Requests =====
+    match /friendRequests/{requestId} {
+      allow get: if isVerifiedUser()
+        && isValidPairId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidPairId(requestId)
+        && isValidFriendRequest(incoming(), requestId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicProfiles/$(incoming().toUid))
+        && !exists(/databases/$(database)/documents/friendships/$(sortedPairId(incoming().fromUid, incoming().toUid)));
+
+      allow update: if isVerifiedUser()
+        && isValidPairId(requestId)
+        && isValidFriendRequest(incoming(), requestId)
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Accept request atomically with creating permanent Friendship
+          (
+            incoming().status == 'accepted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/friendships/$(sortedPairId(existing().fromUid, existing().toUid)))
+          )
+          ||
+          // Action: Decline request
+          (
+            incoming().status == 'declined'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidPairId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // ===== Collection 5: Permanent Mutual Friendships =====
+    match /friendships/{pairId} {
+      allow get: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && request.auth.uid in existing().members;
+
+      allow list: if isVerifiedUser()
+        && request.auth.uid in resource.data.members;
+
+      allow create: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && request.auth.uid in incoming().members
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/friendRequests/$(incoming().requestId))
+        && get(/databases/$(database)/documents/friendRequests/$(incoming().requestId)).data.toUid == request.auth.uid
+        && get(/databases/$(database)/documents/friendRequests/$(incoming().requestId)).data.status == 'pending'
+        && sortedPairId(
+             get(/databases/$(database)/documents/friendRequests/$(incoming().requestId)).data.fromUid,
+             get(/databases/$(database)/documents/friendRequests/$(incoming().requestId)).data.toUid
+           ) == pairId
+        && getAfter(/databases/$(database)/documents/friendRequests/$(incoming().requestId)).data.status == 'accepted';
+
+      allow update: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && isValidFriendship(incoming(), pairId)
+        && request.auth.uid in existing().members
+        && incoming().pairId == existing().pairId
+        && incoming().uidA == existing().uidA
+        && incoming().uidB == existing().uidB
+        && incoming().members == existing().members
+        && incoming().requestId == existing().requestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Member A updates own display card
+          (
+            existing().uidA == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nameA', 'characterA', 'skinA', 'updatedAt'])
+          )
+          ||
+          // Action: Member B updates own display card
+          (
+            existing().uidB == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['nameB', 'characterB', 'skinB', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && request.auth.uid in existing().members;
+    }
+
+    // ===== Collection 6: 1-on-1 Personal DM Threads & Messages (Master Gate) =====
+    match /dms/{pairId} {
+      allow get: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && request.auth.uid in existing().members;
+
+      allow list: if isVerifiedUser()
+        && request.auth.uid in resource.data.members;
+
+      allow create: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && isValidDmThread(incoming(), pairId)
+        && request.auth.uid in incoming().members
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastMessageAt == request.time
+        && exists(/databases/$(database)/documents/friendships/$(pairId))
+        && request.auth.uid in get(/databases/$(database)/documents/friendships/$(pairId)).data.members;
+
+      allow update: if isVerifiedUser()
+        && isValidPairId(pairId)
+        && isValidDmThread(incoming(), pairId)
+        && request.auth.uid in existing().members
+        && incoming().pairId == existing().pairId
+        && incoming().uidA == existing().uidA
+        && incoming().uidB == existing().uidB
+        && incoming().members == existing().members
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastMessageAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessageText', 'lastSenderUid', 'lastMessageAt', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/friendships/$(pairId))
+        && request.auth.uid in get(/databases/$(database)/documents/friendships/$(pairId)).data.members;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser()
+          && isValidPairId(pairId)
+          && isValidId(messageId)
+          && exists(/databases/$(database)/documents/friendships/$(pairId))
+          && request.auth.uid in get(/databases/$(database)/documents/friendships/$(pairId)).data.members;
+
+        allow list: if isVerifiedUser()
+          && isValidPairId(pairId)
+          && exists(/databases/$(database)/documents/friendships/$(pairId))
+          && request.auth.uid in get(/databases/$(database)/documents/friendships/$(pairId)).data.members;
+
+        allow create: if isVerifiedUser()
+          && isValidPairId(pairId)
+          && isValidId(messageId)
+          && isValidDmMessage(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/friendships/$(pairId))
+          && request.auth.uid in get(/databases/$(database)/documents/friendships/$(pairId)).data.members
+          && existsAfter(/databases/$(database)/documents/dms/$(pairId));
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

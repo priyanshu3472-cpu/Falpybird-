@@ -19,6 +19,16 @@ export const PHYSICS = {
   minGapBottomMargin: 96,
 } as const;
 
+export function createSeededRng(seed: number): () => number {
+  let a = (Math.floor(seed) >>> 0) || 0x6d2b79f5;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function getLevelFromScore(score: number): number {
   return Math.floor(Math.max(0, score) / POINTS_PER_LEVEL) + 1;
 }

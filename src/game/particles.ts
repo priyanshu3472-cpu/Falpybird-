@@ -128,18 +128,18 @@ export class ParticlePool {
   }
 
   public spawnCrashBurst(x: number, y: number): void {
-    // Waterfall teardrop spray
+    // Dramatic waterfall teardrop fountain
     const tearColors = ['#38BDF8', '#7DD3FC', '#E0F2FE', '#0EA5E9'];
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 26; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const p = this.allocate();
       p.kind = 'tear';
-      p.x = x + side * (8 + Math.random() * 12);
-      p.y = y - 4 + (Math.random() - 0.5) * 10;
-      p.vx = side * (95 + Math.random() * 170);
-      p.vy = -170 - Math.random() * 180;
-      p.size = 6 + Math.random() * 5;
-      p.maxLife = 0.7 + Math.random() * 0.45;
+      p.x = x + side * (10 + Math.random() * 14);
+      p.y = y - 6 + (Math.random() - 0.5) * 10;
+      p.vx = side * (95 + Math.random() * 190);
+      p.vy = -180 - Math.random() * 210;
+      p.size = 7 + Math.random() * 6;
+      p.maxLife = 0.78 + Math.random() * 0.48;
       p.life = p.maxLife;
       p.color = tearColors[i % tearColors.length];
       p.rotation = 0;
@@ -163,6 +163,24 @@ export class ParticlePool {
       p.color = starColors[i % starColors.length];
       p.rotation = Math.random() * Math.PI * 2;
       p.vr = (Math.random() - 0.5) * 12;
+    }
+  }
+
+  public spawnCryingTears(x: number, y: number): void {
+    const tearColors = ['#38BDF8', '#7DD3FC', '#E0F2FE', '#0EA5E9'];
+    for (let side = -1; side <= 1; side += 2) {
+      const p = this.allocate();
+      p.kind = 'tear';
+      p.x = x + side * (12 + Math.random() * 8);
+      p.y = y - 4 + (Math.random() - 0.5) * 6;
+      p.vx = side * (85 + Math.random() * 135);
+      p.vy = -120 - Math.random() * 120;
+      p.size = 6.5 + Math.random() * 4.5;
+      p.maxLife = 0.55 + Math.random() * 0.35;
+      p.life = p.maxLife;
+      p.color = tearColors[Math.floor(Math.random() * tearColors.length)];
+      p.rotation = 0;
+      p.vr = 0;
     }
   }
 
