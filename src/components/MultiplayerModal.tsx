@@ -313,6 +313,11 @@ export function MultiplayerModal({
           text: `Friend request sent to ${res.targetName}! Once they accept, you'll be permanent friends.`,
         });
       }
+    } catch {
+      setRequestFeedback({
+        type: 'error',
+        text: 'Could not send friend request right now. Please try again in a moment!',
+      });
     } finally {
       setRequestBusy(false);
     }

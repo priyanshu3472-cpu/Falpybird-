@@ -136,20 +136,34 @@ export async function ensureCloudUserProfile(
 
       // Ensure friendCode index & publicProfile exist cleanly
       const pubRef = doc(db, 'publicProfiles', uid);
-      const pubSnap = await getDoc(pubRef);
-      if (!pubSnap.exists()) {
+      const codeRef = doc(db, 'friendCodes', profile.friendCode);
+      const [pubSnap, codeSnap] = await Promise.all([getDoc(pubRef), getDoc(codeRef)]);
+      if (!pubSnap.exists() || !codeSnap.exists()) {
         const batch = writeBatch(db);
-        batch.set(pubRef, {
-          uid,
-          displayName: profile.displayName,
-          friendCode: profile.friendCode,
-          characterId: profile.characterId,
-          equippedSkinId: profile.equippedSkinId,
-          bestScore: profile.bestScore,
-          highestLevel: profile.highestLevel,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        if (!pubSnap.exists()) {
+          batch.set(pubRef, {
+            uid,
+            displayName: profile.displayName,
+            friendCode: profile.friendCode,
+            characterId: profile.characterId,
+            equippedSkinId: profile.equippedSkinId,
+            bestScore: profile.bestScore,
+            highestLevel: profile.highestLevel,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        if (!codeSnap.exists()) {
+          batch.set(codeRef, {
+            uid,
+            displayName: profile.displayName,
+            friendCode: profile.friendCode,
+            characterId: profile.characterId,
+            equippedSkinId: profile.equippedSkinId,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
         await batch.commit();
       }
       return profile;

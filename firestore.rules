@@ -56,6 +56,11 @@ service cloud.firestore {
       return a < b ? a + '_' + b : b + '_' + a;
     }
 
+    function isParticipantInPairId(pairId) {
+      return pairId.split('_').size() == 2
+        && (pairId.split('_')[0] == request.auth.uid || pairId.split('_')[1] == request.auth.uid);
+    }
+
     // ===== Validation Blueprints (Anti-Update-Gap) =====
     function isValidUserPrivateProfile(data, uid) {
       return data.keys().hasAll([
@@ -296,7 +301,10 @@ service cloud.firestore {
     match /friendRequests/{requestId} {
       allow get: if isVerifiedUser()
         && isValidPairId(requestId)
-        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+        && (
+          (resource == null && isParticipantInPairId(requestId))
+          || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
+        );
 
       allow list: if isVerifiedUser()
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
@@ -344,7 +352,10 @@ service cloud.firestore {
     match /friendships/{pairId} {
       allow get: if isVerifiedUser()
         && isValidPairId(pairId)
-        && request.auth.uid in existing().members;
+        && (
+          (resource == null && isParticipantInPairId(pairId))
+          || (resource != null && request.auth.uid in existing().members)
+        );
 
       allow list: if isVerifiedUser()
         && request.auth.uid in resource.data.members;
@@ -398,7 +409,10 @@ service cloud.firestore {
     match /dms/{pairId} {
       allow get: if isVerifiedUser()
         && isValidPairId(pairId)
-        && request.auth.uid in existing().members;
+        && (
+          (resource == null && isParticipantInPairId(pairId))
+          || (resource != null && request.auth.uid in existing().members)
+        );
 
       allow list: if isVerifiedUser()
         && request.auth.uid in resource.data.members;
