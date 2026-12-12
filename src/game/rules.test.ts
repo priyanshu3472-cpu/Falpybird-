@@ -594,3 +594,69 @@ test('PresenceRegistry accurately tracks Online, Playing Solo, In Team (X/4), In
   pA = reg.computePresence({ accountId: 'uidA' }, rooms);
   assert.equal(pA.activity, 'offline');
 });
+
+test('normalizeWebSocketUrl and resolveMultiplayerWsUrl route Vercel to Render while keeping same-origin elsewhere', async () => {
+  const { DEFAULT_EXTERNAL_WS_URL, normalizeWebSocketUrl, resolveMultiplayerWsUrl } = await import(
+    './multiplayerProtocol'
+  );
+  assert.equal(DEFAULT_EXTERNAL_WS_URL, 'https://falpy-bird.onrender.com');
+  assert.equal(
+    normalizeWebSocketUrl('https://dragon-flap-mp.onrender.com'),
+    'wss://dragon-flap-mp.onrender.com/ws/multiplayer'
+  );
+  assert.equal(
+    normalizeWebSocketUrl('https://dragon-flap-mp.onrender.com/'),
+    'wss://dragon-flap-mp.onrender.com/ws/multiplayer'
+  );
+  assert.equal(
+    normalizeWebSocketUrl('wss://dragon-flap-mp.onrender.com/ws/multiplayer'),
+    'wss://dragon-flap-mp.onrender.com/ws/multiplayer'
+  );
+  assert.equal(
+    normalizeWebSocketUrl('dragon-flap-mp.onrender.com'),
+    'wss://dragon-flap-mp.onrender.com/ws/multiplayer'
+  );
+  assert.equal(
+    normalizeWebSocketUrl('http://localhost:3000'),
+    'ws://localhost:3000/ws/multiplayer'
+  );
+
+  // Vercel frontend automatically connects to Render WebSocket backend without manual env vars
+  assert.equal(
+    resolveMultiplayerWsUrl({
+      protocol: 'https:',
+      host: 'falpy-bird-arced.vercel.app',
+      hostname: 'falpy-bird-arced.vercel.app',
+    }),
+    'wss://falpy-bird.onrender.com/ws/multiplayer'
+  );
+
+  // Localhost and AI Studio preview stay on same-origin Node server
+  assert.equal(
+    resolveMultiplayerWsUrl({
+      protocol: 'http:',
+      host: 'localhost:3000',
+      hostname: 'localhost',
+    }),
+    'ws://localhost:3000/ws/multiplayer'
+  );
+  assert.equal(
+    resolveMultiplayerWsUrl({
+      protocol: 'https:',
+      host: 'ais-dev-abc.asia-east1.run.app',
+      hostname: 'ais-dev-abc.asia-east1.run.app',
+    }),
+    'wss://ais-dev-abc.asia-east1.run.app/ws/multiplayer'
+  );
+
+  // Explicit VITE_WS_URL always overrides default routing
+  assert.equal(
+    resolveMultiplayerWsUrl({
+      envWsUrl: 'https://custom-mp.onrender.com',
+      protocol: 'https:',
+      host: 'falpy-bird-arced.vercel.app',
+      hostname: 'falpy-bird-arced.vercel.app',
+    }),
+    'wss://custom-mp.onrender.com/ws/multiplayer'
+  );
+});

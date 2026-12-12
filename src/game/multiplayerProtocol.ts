@@ -11,6 +11,70 @@ const TEAM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'playing' | 'finished';
 
+export const DEFAULT_EXTERNAL_WS_URL = 'https://falpy-bird.onrender.com';
+
+const STATIC_FRONTEND_HOST_SUFFIXES = [
+  '.vercel.app',
+  '.netlify.app',
+  '.pages.dev',
+  '.github.io',
+];
+
+/**
+ * Normalizes a custom VITE_WS_URL (such as a Render/Railway URL like
+ * "https://my-server.onrender.com" or "wss://my-server.onrender.com/ws/multiplayer")
+ * into a ready-to-connect WebSocket endpoint ending with /ws/multiplayer.
+ */
+export function normalizeWebSocketUrl(raw: string): string {
+  let trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (!/^[a-zA-Z]+:\/\//.test(trimmed)) {
+    trimmed = `wss://${trimmed}`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') parsed.protocol = 'wss:';
+    else if (parsed.protocol === 'http:') parsed.protocol = 'ws:';
+    if (!parsed.pathname || parsed.pathname === '/') {
+      parsed.pathname = '/ws/multiplayer';
+    }
+    return parsed.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
+ * Resolves the multiplayer WebSocket URL:
+ * 1. Explicit VITE_WS_URL always wins.
+ * 2. Static frontend hosts (Vercel, Netlify, Cloudflare Pages, GitHub Pages)
+ *    automatically route to the dedicated Render WebSocket backend.
+ * 3. Localhost, AI Studio preview, and Node-hosted origins use same-origin /ws/multiplayer.
+ */
+export function resolveMultiplayerWsUrl(options: {
+  envWsUrl?: string;
+  protocol: string;
+  host: string;
+  hostname: string;
+  fallbackExternalUrl?: string;
+}): string {
+  const custom = typeof options.envWsUrl === 'string' ? options.envWsUrl.trim() : '';
+  if (custom.length > 0) {
+    return normalizeWebSocketUrl(custom);
+  }
+
+  const lowerHost = options.hostname.trim().toLowerCase();
+  const isStaticFrontendHost = STATIC_FRONTEND_HOST_SUFFIXES.some((suffix) =>
+    lowerHost.endsWith(suffix)
+  );
+  if (isStaticFrontendHost) {
+    return normalizeWebSocketUrl(options.fallbackExternalUrl ?? DEFAULT_EXTERNAL_WS_URL);
+  }
+
+  const proto = options.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${options.host}/ws/multiplayer`;
+}
+
 export interface PlayerProfileInput {
   name: string;
   friendCode: string;

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
@@ -368,10 +369,24 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    const indexHtml = path.join(distDir, 'index.html');
+    if (fs.existsSync(indexHtml)) {
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(indexHtml);
+      });
+    } else {
+      // Backend-only WebSocket hosting mode (e.g. Render / Railway paired with Vercel frontend)
+      app.get('/', (_req, res) => {
+        res.json({
+          ok: true,
+          service: 'dragon-flap-multiplayer',
+          wsPath: '/ws/multiplayer',
+          rooms: manager.getRoomCount(),
+          players: sockets.size,
+        });
+      });
+    }
   }
 
   server.listen(PORT, '0.0.0.0', () => {

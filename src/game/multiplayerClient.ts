@@ -1,3 +1,4 @@
+import { resolveMultiplayerWsUrl } from './multiplayerProtocol';
 import type {
   ClientToServerMessage,
   FriendPresenceInfo,
@@ -34,12 +35,32 @@ type StateListener = (state: MultiplayerClientState) => void;
 type TelemetryListener = (playerId: string, telemetry: PlayerTelemetryUpdate) => void;
 
 function resolveWebSocketUrl(): string {
-  const custom = import.meta.env?.VITE_WS_URL;
-  if (typeof custom === 'string' && custom.trim().length > 0) {
-    return custom.trim();
+  return resolveMultiplayerWsUrl({
+    envWsUrl: import.meta.env?.VITE_WS_URL,
+    protocol: window.location.protocol,
+    host: window.location.host,
+    hostname: window.location.hostname,
+  });
+}
+
+function isRemoteWsUrl(wsUrl: string): boolean {
+  try {
+    const parsed = new URL(wsUrl);
+    return parsed.host !== window.location.host;
+  } catch {
+    return false;
   }
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/ws/multiplayer`;
+}
+
+function wakeRemoteServerIfNeeded(wsUrl: string): void {
+  if (!isRemoteWsUrl(wsUrl) || typeof fetch !== 'function') return;
+  try {
+    const parsed = new URL(wsUrl);
+    const httpProto = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+    void fetch(`${httpProto}//${parsed.host}/api/health`, { mode: 'no-cors' }).catch(() => {});
+  } catch {
+    // Ignore wake-up errors; WebSocket retry handles connection
+  }
 }
 
 export class MultiplayerClient {
@@ -129,9 +150,15 @@ export class MultiplayerClient {
 
     this.emit({ status: 'connecting', error: null });
 
+    const wsUrl = resolveWebSocketUrl();
+    const remoteBackend = isRemoteWsUrl(wsUrl);
+    if (this.reconnectAttempts === 0) {
+      wakeRemoteServerIfNeeded(wsUrl);
+    }
+
     let ws: WebSocket;
     try {
-      ws = new WebSocket(resolveWebSocketUrl());
+      ws = new WebSocket(wsUrl);
     } catch {
       this.emit({
         status: 'unavailable',
@@ -191,12 +218,14 @@ export class MultiplayerClient {
       }
 
       this.reconnectAttempts += 1;
-      if (this.reconnectAttempts > 4) {
+      const maxAttempts = remoteBackend ? 12 : 4;
+      if (this.reconnectAttempts > maxAttempts) {
         this.emit({
           status: 'unavailable',
           room: null,
-          error:
-            'Could not reach the real-time multiplayer server. Make sure the Node server is running (or configure VITE_WS_URL).',
+          error: remoteBackend
+            ? 'Multiplayer server is waking up or unreachable. Tap Retry in a few seconds!'
+            : 'Could not reach the real-time multiplayer server. Make sure the Node server is running (or configure VITE_WS_URL).',
         });
         return;
       }
